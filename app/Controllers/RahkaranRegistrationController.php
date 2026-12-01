@@ -282,10 +282,7 @@ final class RahkaranRegistrationController
                 // Payment agreements are grouped only when their final net amount matches.
                 $netAmount = (string) ($row['netamount'] ?? '0');
                 $netNumeric = (float) $netAmount;
-                $priceGroupKey = rtrim(rtrim(sprintf('%.10F', $netNumeric), '0'), '.');
-                if ($priceGroupKey === '' || $priceGroupKey === '-0') {
-                    $priceGroupKey = '0';
-                }
+                $priceGroupKey = number_format($netNumeric, 6, '.', '');
                 // Payment agreements stay separate in the table; equal product/date/fee rows
                 // form one registration group and create separate ResultRows under one header.
                 $groupKey = $code . '|' . $day . '|net:' . $priceGroupKey;
