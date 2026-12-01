@@ -23,12 +23,23 @@ final class RahkaranRegistrationService
         // The destination remains hard-bound below to the TEST server/database.
         $registrationConfig = BASE_PATH . '/config/rahkaran-registration.php';
         $sharedConfig = BASE_PATH . '/config/rahkaran.php';
-        $config = is_file($registrationConfig)
+        $registrationCredentials = is_file($registrationConfig)
             ? (array) require $registrationConfig
-            : (is_file($sharedConfig) ? (array) require $sharedConfig : []);
+            : [];
+        $sharedCredentials = is_file($sharedConfig)
+            ? (array) require $sharedConfig
+            : [];
 
-        $uid = trim((string) ($config['uid'] ?? env('RAHKARAN_UID', '')));
-        $pwd = (string) ($config['pwd'] ?? env('RAHKARAN_PWD', ''));
+        $uid = trim((string) (
+            $registrationCredentials['uid']
+            ?? $sharedCredentials['uid']
+            ?? env('RAHKARAN_UID', '')
+        ));
+        $pwd = (string) (
+            ($registrationCredentials['pwd'] ?? '') !== ''
+                ? $registrationCredentials['pwd']
+                : ($sharedCredentials['pwd'] ?? env('RAHKARAN_PWD', ''))
+        );
 
         if ($uid === '' || $pwd === '') {
             throw new RuntimeException(
