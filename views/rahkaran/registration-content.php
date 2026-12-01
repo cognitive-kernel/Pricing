@@ -26,9 +26,10 @@ $maxAgreements = 0;
 foreach ($items as $group) $maxAgreements = max($maxAgreements, count($group['rows']));
 $registeredCount = max(0, (int)($_GET['registered'] ?? 0));
 $registrationError = (string)($_GET['registration_error'] ?? '');
+$registrationMessage = (string)($_GET['registration_message'] ?? '');
 ?>
 <?php if ($registeredCount > 0): ?><div class="alert alert-success">تعداد گروه‌های ثبت‌شده: <?= number_format($registeredCount) ?></div><?php endif; ?>
-<?php if ($registrationError !== ''): ?><div class="alert alert-danger"><?= $registrationError === 'no_selection' ? 'ابتدا حداقل یک گروه را انتخاب کنید.' : ($registrationError === 'partial_failure' ? 'بعضی گروه‌ها ثبت شدند و ادامه عملیات با خطا متوقف شد.' : 'ثبت انجام نشد؛ داده‌ها یا شرایط ثبت را بررسی کنید.') ?></div><?php endif; ?>
+<?php if ($registrationError !== ''): ?><div class="alert alert-danger"><?= $registrationError === 'no_selection' ? 'ابتدا حداقل یک گروه را انتخاب کنید.' : ($registrationError === 'partial_failure' ? 'بعضی گروه‌ها ثبت شدند و ادامه عملیات با خطا متوقف شد.' : 'ثبت انجام نشد.') ?><?php if ($registrationMessage !== ''): ?><div class="mt-2 small"><?= Security::e($registrationMessage) ?></div><?php endif; ?></div><?php endif; ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
         <h4 class="mb-1">ثبت در راهکاران</h4>
@@ -73,7 +74,7 @@ $registrationError = (string)($_GET['registration_error'] ?? '');
         ۱۷ فیلد PriceList، ۳۱ فیلد PriceListItem و ۲۵ فیلد PriceListResultRow نیز مستقل نمایش داده می‌شوند.
         شناسه‌های داخلی و شماره تجاری هنگام ثبت تولید می‌شوند؛ مقدارهای ثابت و NULL مطابق کوئری V6 نمایش داده شده‌اند.
     </div>
-    <?php if ($connectionStatus && $canRegister): ?>
+    <?php if ($canRegister): ?>
     <form method="post" action="/pricing/public/rahkaran/registration/register">
         <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
     <?php endif; ?>
@@ -100,7 +101,7 @@ $registrationError = (string)($_GET['registration_error'] ?? '');
             <tbody>
             <?php foreach ($items as $item): ?>
                 <tr>
-                    <td><input class="form-check-input" type="checkbox" name="group_keys[]" value="<?= Security::e(implode(',', array_column($item['rows'], 'id'))) ?>" aria-label="انتخاب گروه <?= Security::e($item['code']) ?>" <?= $canRegister ? '' : 'disabled' ?>></td>
+                    <td><input class="form-check-input" type="checkbox" name="group_keys[]" value="<?= Security::e(implode(',', array_column($item['rows'], 'id'))) ?>" aria-label="انتخاب گروه <?= Security::e($item['code']) ?>" <?= ($canRegister && $connectionStatus) ? '' : 'disabled' ?>></td>
                     <td><span class="badge text-bg-<?= $item['type'] === 'queue' ? 'success' : ($item['type'] === 'bulk' ? 'primary' : 'secondary') ?>"><?= Security::e($item['type_title']) ?></span></td>
                     <td><?= Security::e($item['code']) ?></td>
                     <td><?= Security::e($item['name'] ?: 'نام کالا در دیتابیس آزمایشی پیدا نشد') ?></td>
@@ -167,10 +168,14 @@ $registrationError = (string)($_GET['registration_error'] ?? '');
             </tbody>
         </table>
     </div>
-    <?php if ($connectionStatus && $canRegister): ?>
+    <?php if ($canRegister): ?>
         <div class="d-flex justify-content-end mt-3">
-            <button type="submit" class="btn btn-primary">ثبت گروه‌های انتخاب‌شده در دیتابیس تست راهکاران</button>
+            <button type="submit" class="btn btn-primary" <?= $connectionStatus ? '' : 'disabled' ?>>
+                <?= $connectionStatus ? 'ثبت گروه‌های انتخاب‌شده در دیتابیس تست راهکاران' : 'اتصال به دیتابیس تست برقرار نیست' ?>
+            </button>
         </div>
     </form>
+    <?php else: ?>
+        <div class="alert alert-warning mt-3">برای ثبت در دیتابیس تست، دسترسی «ثبت پیش‌نویس در دیتابیس تست راهکاران» لازم است.</div>
     <?php endif; ?>
 <?php endif; ?>
