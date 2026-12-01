@@ -64,13 +64,13 @@ final class RahkaranRegistrationController
                   AND PriceMonitorID IN ($idMarks)";
                 $statement = $pricing->prepare($latestSql);
                 $statement->execute($idBatch);
-                $selectedRows = array_merge($selectedRows, $statement->fetchAll(\\PDO::FETCH_ASSOC));
+                $selectedRows = array_merge($selectedRows, $statement->fetchAll(\PDO::FETCH_ASSOC));
             }
 
             $foundIds = array_map(static fn(array $row): int => (int)$row['PriceMonitorID'], $selectedRows);
             sort($foundIds);
             if ($foundIds !== $selectedIds) {
-                throw new \\RuntimeException('بعض ردیف‌های انتخاب‌شده دیگر آخرین توافق تأییدشده نیستند؛ صفحه را تازه‌سازی و دوباره انتخاب کنید.');
+                throw new \RuntimeException('بعض ردیف‌های انتخاب‌شده دیگر آخرین توافق تأییدشده نیستند؛ صفحه را تازه‌سازی و دوباره انتخاب کنید.');
             }
 
             // Keep the exact rows submitted by the user's selected checkboxes.
