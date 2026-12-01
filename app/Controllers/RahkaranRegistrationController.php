@@ -147,7 +147,7 @@ final class RahkaranRegistrationController
                 foreach ($selectedRows as $selectedRow) {
                     $registeredKey = $code . '|' . $minute . '|' . (int) $selectedRow['PaymentAgreementID'];
                     if (isset($registered[$registeredKey])) {
-                        throw new \\RuntimeException('یکی از توافق‌های پرداخت این گروه قبلاً در راهکاران ثبت شده است.');
+                        throw new \RuntimeException('یکی از توافق‌های پرداخت این گروه قبلاً در راهکاران ثبت شده است.');
                     }
                 }
 
