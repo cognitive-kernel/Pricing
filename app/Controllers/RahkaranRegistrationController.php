@@ -261,6 +261,7 @@ final class RahkaranRegistrationController
                     continue;
                 }
 
+                $day = substr($date, 0, 10);
                 $minute = substr($date, 0, 16);
                 $agreementId = (int) ($row['PaymentAgreementID'] ?? 0);
                 $key = $code . '|' . $minute . '|' . $agreementId;
@@ -277,7 +278,7 @@ final class RahkaranRegistrationController
                     $dateJalali .= ' ' . $time;
                 }
 
-                // Each product + inquiry minute may have multiple price groups.
+                // Each product + inquiry day may have multiple price groups.
                 // Payment agreements are grouped only when their final net amount matches.
                 $netAmount = (string) ($row['netamount'] ?? '0');
                 $netNumeric = (float) $netAmount;
@@ -287,7 +288,7 @@ final class RahkaranRegistrationController
                 }
                 // Payment agreements stay separate in the table; equal product/date/fee rows
                 // form one registration group and create separate ResultRows under one header.
-                $groupKey = $code . '|' . $minute . '|net:' . $priceGroupKey;
+                $groupKey = $code . '|' . $day . '|net:' . $priceGroupKey;
 
                 if (!isset($items[$groupKey])) {
                     $items[$groupKey] = [
@@ -297,8 +298,8 @@ final class RahkaranRegistrationController
                         'code' => $code,
                         'name' => (string) ($product['Name'] ?? ''),
                         'product_id' => (int) ($product['ProductID'] ?? 0),
-                        'date' => $date,
-                        'date_jalali' => $dateJalali,
+                        'date' => $day . ' 00:00:00',
+                        'date_jalali' => Jalali::fromGregorian($day),
                         'unit' => (string) ($product['UnitName'] ?? ''),
                         'product_unit_ref' => (int) ($product['ProductUnitRef'] ?? 0),
                         'net_group' => $netNumeric,
