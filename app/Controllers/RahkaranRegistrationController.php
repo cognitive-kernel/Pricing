@@ -113,9 +113,19 @@ final class RahkaranRegistrationController
                     $dateJalali .= ' ' . $time;
                 }
 
-                if (!isset($items[$key])) {
-                    $items[$key] = [
-                        'key' => $key,
+                // Each product + inquiry minute may have multiple price groups.
+                // Payment agreements are grouped only when their final net amount matches.
+                $netAmount = (string) ($row['netamount'] ?? '0');
+                $netNumeric = (float) $netAmount;
+                $priceGroupKey = rtrim(rtrim(sprintf('%.10F', $netNumeric), '0'), '.');
+                if ($priceGroupKey === '' || $priceGroupKey === '-0') {
+                    $priceGroupKey = '0';
+                }
+                $groupKey = $key . '|net:' . $priceGroupKey;
+
+                if (!isset($items[$groupKey])) {
+                    $items[$groupKey] = [
+                        'key' => $groupKey,
                         'type' => $isQueue ? 'queue' : ($isBulk ? 'bulk' : 'list'),
                         'type_title' => $isQueue ? 'Queue' : ($isBulk ? 'Bulk' : 'List'),
                         'code' => $code,
@@ -124,16 +134,17 @@ final class RahkaranRegistrationController
                         'date_jalali' => $dateJalali,
                         'unit' => (string) ($product['UnitName'] ?? ''),
                         'product_unit_ref' => (int) ($product['ProductUnitRef'] ?? 0),
+                        'net_group' => $netNumeric,
                         'rows' => [],
                     ];
                 }
 
-                $items[$key]['rows'][] = [
+                $items[$groupKey]['rows'][] = [
                     'id' => (int) ($row['PriceMonitorID'] ?? 0),
                     'agreement_id' => $agreementId,
                     'agreement' => (string) ($agreementTitles[$agreementId] ?? (string) $agreementId),
                     'price' => (float) ($row['Price'] ?? 0),
-                    'net' => (float) ($row['netamount'] ?? 0),
+                    'net' => $netNumeric,
                     'discount' => (float) ($row['discountperc'] ?? 0),
                     'agreement_percent' => (float) ($row['payagrementperc'] ?? 0),
                 ];
