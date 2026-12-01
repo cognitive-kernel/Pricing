@@ -107,9 +107,20 @@ final class RahkaranRegistrationController
                 WHERE agreement_row_number=1 AND ISNULL(Approved,0)=1
                   AND ProductCode=?
                   AND InquiryDate>=? AND InquiryDate<?
-                  AND TRY_CONVERT(decimal(28,6),netamount)=TRY_CONVERT(decimal(28,6),?)";
+                  AND TRY_CONVERT(decimal(28,6),netamount)=TRY_CONVERT(decimal(28,6),?)
+                  AND NOT EXISTS (
+                      SELECT 1
+                      FROM SLS3.PriceList AS pl
+                      INNER JOIN SLS3.PriceListItem AS pli ON pli.PriceListRef=pl.PriceListID
+                      INNER JOIN SLS3.Product AS p ON p.ProductID=pli.ProductRef
+                      INNER JOIN SLS3.PriceListResultRow AS rr ON rr.PriceListRef=pl.PriceListID
+                      WHERE p.Number=ranked_prices.ProductCode
+                        AND rr.PaymentAgreementRef=ranked_prices.PaymentAgreementID
+                        AND pl.CreationDate>=?
+                        AND pl.CreationDate<?
+                  )";
                 $completeStatement = $pricing->prepare($completeSql);
-                $completeStatement->execute([$code, $startDate, $endDate, $feeSql]);
+                $completeStatement->execute([$code, $startDate, $endDate, $feeSql, $startDate, $endDate]);
                 $completeRows = $completeStatement->fetchAll(\PDO::FETCH_ASSOC);
                 $completeIds = array_map(static fn(array $r): int => (int)$r['PriceMonitorID'], $completeRows);
                 sort($completeIds);
@@ -125,12 +136,19 @@ final class RahkaranRegistrationController
                     throw new \RuntimeException('شناسه توافق پرداخت معتبر نیست.');
                 }
 
-                $registered = $rahkaran->registeredProductDateKeys([
-                    ['code' => $code, 'date' => $date],
-                ]);
-                $registeredKey = $code . '|' . $minute;
-                if (isset($registered[$registeredKey])) {
-                    throw new \RuntimeException('این کالا در دقیقه استعلام موردنظر قبلاً ثبت شده است.');
+                $registered = $rahkaran->registeredProductAgreementKeys(array_map(
+                    static fn(array $row): array => [
+                        'code' => $code,
+                        'date' => $date,
+                        'agreement_id' => (int) $row['PaymentAgreementID'],
+                    ],
+                    $selectedRows
+                ));
+                foreach ($selectedRows as $selectedRow) {
+                    $registeredKey = $code . '|' . $minute . '|' . (int) $selectedRow['PaymentAgreementID'];
+                    if (isset($registered[$registeredKey])) {
+                        throw new \\RuntimeException('یکی از توافق‌های پرداخت این گروه قبلاً در راهکاران ثبت شده است.');
+                    }
                 }
 
                 $products = $rahkaran->productDetailsByCodes([$code]);
@@ -233,10 +251,14 @@ final class RahkaranRegistrationController
                 $code = trim((string) ($row['ProductCode'] ?? ''));
                 $date = RahkaranRegistrationService::dateTimeString($row['InquiryDate'] ?? '');
                 if ($code !== '' && $date !== '') {
-                    $pairs[] = ['code' => $code, 'date' => $date];
+                    $pairs[] = [
+                        'code' => $code,
+                        'date' => $date,
+                        'agreement_id' => (int) ($row['PaymentAgreementID'] ?? 0),
+                    ];
                 }
             }
-            $registeredKeys = $rahkaran->registeredProductDateKeys($pairs);
+            $registeredKeys = $rahkaran->registeredProductAgreementKeys($pairs);
 
             foreach ($rows as $row) {
                 $code = trim((string) ($row['ProductCode'] ?? ''));
@@ -246,12 +268,11 @@ final class RahkaranRegistrationController
                 }
 
                 $minute = substr($date, 0, 16);
-                $key = $code . '|' . $minute;
+                $agreementId = (int) ($row['PaymentAgreementID'] ?? 0);
+                $key = $code . '|' . $minute . '|' . $agreementId;
                 if (isset($registeredKeys[$key])) {
                     continue;
                 }
-
-                $agreementId = (int) ($row['PaymentAgreementID'] ?? 0);
                 $product = $products[$code] ?? [];
                 $isQueue = (int) ($row['IsQueue'] ?? 0) === 1;
                 $isBulk = !$isQueue && (int) ($row['IsCompanySource'] ?? 0) === 1;
