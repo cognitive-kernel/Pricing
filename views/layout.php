@@ -49,8 +49,8 @@ $menus=[
   ['admin.groups.view','گروه‌ها و دسترسی‌ها','/pricing/public/admin/groups'],
  ],
 ];
-foreach($menus as $label=>$items){
- $visible=array_values(array_filter($items,fn($m)=>PermissionService::allows($uid,$m[0])));
+foreach($menus as $label=>$menuItems){
+ $visible=array_values(array_filter($menuItems,fn($m)=>PermissionService::allows($uid,$m[0])));
  if(!$visible)continue;
  ?><div class="dropdown">
  <button class="btn btn-sm btn-outline-light dropdown-toggle" data-bs-toggle="dropdown"><?=$label?></button>
