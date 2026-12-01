@@ -290,9 +290,14 @@ final class RahkaranRegistrationService
         }
 
         $date = self::dateTimeString($inquiryDate);
-        $dateObject = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $date);
-        if (!$dateObject || $dateObject->format('Y-m-d H:i:s') !== $date) {
-            throw new RuntimeException('تاریخ استعلام معتبر نیست.');
+        if (!self::isValidDateTimeString($date)) {
+            throw new RuntimeException(
+                'تاریخ استعلام نامعتبر است. مقدار دریافتی: ' . ($date !== '' ? $date : '[خالی]')
+            );
+        }
+        $dateObject = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $date);
+        if (!$dateObject) {
+            throw new RuntimeException('تبدیل تاریخ استعلام به تاریخ میلادی ناموفق بود.');
         }
 
         $sqlFile = BASE_PATH . '/database/queries/rahkaran_price_list_multi_item_autonumber_test_v6.sql';
@@ -403,6 +408,25 @@ final class RahkaranRegistrationService
         }
 
         return $summary;
+    }
+
+    public static function isValidDateTimeString(string $value): bool
+    {
+        if (!preg_match('/^(\\d{4})-(\\d{2})-(\\d{2}) (\\d{2}):(\\d{2}):(\\d{2})$/', $value, $parts)) {
+            return false;
+        }
+
+        $year = (int) $parts[1];
+        $month = (int) $parts[2];
+        $day = (int) $parts[3];
+        $hour = (int) $parts[4];
+        $minute = (int) $parts[5];
+        $second = (int) $parts[6];
+
+        return checkdate($month, $day, $year)
+            && $hour >= 0 && $hour <= 23
+            && $minute >= 0 && $minute <= 59
+            && $second >= 0 && $second <= 59;
     }
 
     public static function dateTimeString(mixed $value): string
