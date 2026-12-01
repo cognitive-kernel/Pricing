@@ -78,7 +78,7 @@ $generatedFields = ['PriceListID','Number','PriceListItemID','PriceListRef','Pri
                     <?php if ($maxAgreements): ?><th colspan="<?= $maxAgreements * 2 ?>">توافق‌های پرداخت — هر توافق و مبلغ در ستون مستقل</th><?php endif; ?>
                     <th colspan="<?= count($priceListFields) ?>">SLS3.PriceList — ۱۷ فیلد INSERT</th>
                     <th colspan="<?= count($priceListItemFields) ?>">SLS3.PriceListItem — ۳۱ فیلد INSERT</th>
-                    <th colspan="<?= count($priceListResultFields) ?>">SLS3.PriceListResultRow — ۲۵ فیلد INSERT</th>
+                    <th colspan="<?= count($priceListResultFields) * $maxAgreements ?>">SLS3.PriceListResultRow — ۲۵ فیلد مستقل برای هر توافق پرداخت</th>
                 </tr>
                 <tr>
                     <th>نوع</th><th>کد کالا</th><th>نام کالا</th><th>تاریخ استعلام</th><th>واحد راهکاران</th><th>شناسه‌های رصد</th><th>تعداد توافق</th>
@@ -87,7 +87,7 @@ $generatedFields = ['PriceListID','Number','PriceListItemID','PriceListRef','Pri
                     <?php endfor; ?>
                     <?php foreach ($priceListFields as $field): ?><th><?= Security::e($field) ?></th><?php endforeach; ?>
                     <?php foreach ($priceListItemFields as $field): ?><th><?= Security::e($field) ?></th><?php endforeach; ?>
-                    <?php foreach ($priceListResultFields as $field): ?><th><?= Security::e($field) ?></th><?php endforeach; ?>
+                    <?php for ($i=0; $i<$maxAgreements; $i++): foreach ($priceListResultFields as $field): ?><th><?= Security::e($field) ?> — توافق <?= $i+1 ?></th><?php endforeach; endfor; ?>
                 </tr>
             </thead>
             <tbody>
@@ -120,16 +120,16 @@ $generatedFields = ['PriceListID','Number','PriceListItemID','PriceListRef','Pri
                             echo Security::e($value);
                         ?></td>
                     <?php endforeach; ?>
-                    <?php foreach ($priceListResultFields as $field): ?>
+                    <?php for ($i=0; $i<$maxAgreements; $i++): $agreementRow=$item['rows'][$i] ?? null; foreach ($priceListResultFields as $field): ?>
                         <td><?php
                             $value = match ($field) {
-                                'PaymentAgreementRef' => 'ستون توافق بالا',
-                                'PriceListResultRowID','PriceListRef' => 'هنگام ثبت',
+                                'PaymentAgreementRef' => $agreementRow ? (int)$agreementRow['agreement_id'] : '—',
+                                'PriceListResultRowID','PriceListRef' => $agreementRow ? 'هنگام ثبت' : '—',
                                 default => '—',
                             };
                             echo Security::e($value);
                         ?></td>
-                    <?php endforeach; ?>
+                    <?php endforeach; endfor; ?>
                 </tr>
             <?php endforeach; ?>
             </tbody>
