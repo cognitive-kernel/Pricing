@@ -54,7 +54,7 @@ final class RahkaranRegistrationController
                            m.PaymentAgreementID,m.netamount,
                            ROW_NUMBER() OVER (
                                PARTITION BY m.ProductCode,m.PaymentAgreementID
-                               ORDER BY m.CreatedDate DESC,m.PriceMonitorID DESC
+                               ORDER BY m.InquiryDate DESC,m.PriceMonitorID DESC
                            ) AS agreement_row_number
                     FROM dbo.ProductPriceMonitor AS m
                     WHERE ISNULL(m.Approved,0)=1
@@ -259,8 +259,15 @@ final class RahkaranRegistrationController
 
             // A newer registered date for a product supersedes older dates in this list.
             $latestRegisteredDates = [];
-            foreach (array_chunk($codes, 1000) as $codeBatch) {
-                $latestRegisteredDates += $rahkaran->latestRegisteredProductDatesByCodes($codeBatch);
+            try {
+                foreach (array_chunk($codes, 1000) as $codeBatch) {
+                    $latestRegisteredDates += $rahkaran->latestRegisteredProductDatesByCodes($codeBatch);
+                }
+            } catch (\\Throwable $latestDateError) {
+                // A failure in the optional historical-date filter must not erase
+                // otherwise valid preview rows. Exact duplicate keys are still checked.
+                error_log('Rahkaran latest registered-date filter failed: ' . $latestDateError->getMessage());
+                $latestRegisteredDates = [];
             }
 
             foreach ($rows as $row) {
