@@ -192,6 +192,136 @@ final class RahkaranRegistrationService
         return $registered;
     }
 
+    /**
+     * Execute the user's V6 test-clone script for one product/price group.
+     * The script itself enforces IT-Soleymani/Rahkaran_sg3 and commits only
+     * because this application action is an explicit registration request.
+     */
+    public function registerDraftGroup(
+        string $productCode,
+        int $productUnitRef,
+        float $fee,
+        array $paymentAgreementIds,
+        string $inquiryDate
+    ): array {
+        $productCode = trim($productCode);
+        if ($productCode === '' || strlen($productCode) > 100 || $productUnitRef <= 0 || !is_finite($fee) || $fee <= 0) {
+            throw new RuntimeException('ورودی کالا، واحد یا مبلغ نهایی معتبر نیست.');
+        }
+
+        $agreements = array_values(array_unique(array_filter(
+            array_map(static fn($id): int => (int) $id, $paymentAgreementIds),
+            static fn(int $id): bool => $id > 0
+        )));
+        sort($agreements);
+        if (!$agreements) {
+            throw new RuntimeException('هیچ توافق پرداخت معتبری انتخاب نشده است.');
+        }
+
+        $date = self::dateTimeString($inquiryDate);
+        $dateObject = DateTimeImmutable::createFromFormat('Y-m-d H:i:s', $date);
+        if (!$dateObject || $dateObject->format('Y-m-d H:i:s') !== $date) {
+            throw new RuntimeException('تاریخ استعلام معتبر نیست.');
+        }
+
+        $sqlFile = BASE_PATH . '/database/queries/rahkaran_price_list_multi_item_autonumber_test_v6.sql';
+        $sql = @file_get_contents($sqlFile);
+        if (!is_string($sql) || $sql === '') {
+            throw new RuntimeException('فایل SQL آزموده‌شده V6 در مخزن موجود نیست.');
+        }
+
+        $quotedCode = 'N' . $this->pdo->quote($productCode);
+        $feeSql = number_format($fee, 6, '.', '');
+        $itemInsert = 'INSERT INTO @Items([LineNo],ProductCode,ProductUnitRef,Fee) VALUES '
+            . '(1,' . $quotedCode . ',' . $productUnitRef . ',' . $feeSql . ');';
+        $agreementValues = implode(',', array_map(
+            static fn(int $id): string => '(' . $id . ')',
+            $agreements
+        ));
+        $agreementInsert = 'INSERT INTO @Agreements(PaymentAgreementRef) VALUES ' . $agreementValues . ';';
+
+        $sql = preg_replace('/@CommitChanges bit = 0/', '@CommitChanges bit = 1', $sql, 1, $commitCount);
+        $sql = preg_replace('/@AllowCommitOnTestClone bit = 0/', '@AllowCommitOnTestClone bit = 1', $sql, 1, $allowCount);
+        $sql = preg_replace('/@EnforceSingleAgreement bit = 1/', '@EnforceSingleAgreement bit = 0', $sql, 1, $singleCount);
+        $sql = preg_replace(
+            "/@StartDate datetime = '2026-11-25T09:00:00'/",
+            "@StartDate datetime = '" . $date . "'",
+            $sql,
+            1,
+            $dateCount
+        );
+        $sql = preg_replace(
+            "/@PriceListTitlePrefix nvarchar\\(200\\) = N'Pricing-AUTO-TEST-4ITEM-PA20'/",
+            "@PriceListTitlePrefix nvarchar(200) = N'Pricing-AUTO-TEST'",
+            $sql,
+            1,
+            $titleCount
+        );
+        $sql = preg_replace(
+            '/INSERT INTO @Items\\(\\[LineNo\\],ProductCode,ProductUnitRef,Fee\\) VALUES\\s*.*?;\\s*/s',
+            $itemInsert . PHP_EOL,
+            $sql,
+            1,
+            $itemsCount
+        );
+        $sql = preg_replace(
+            '/INSERT INTO @Agreements\\(PaymentAgreementRef\\) VALUES\\s*\\(20\\);/',
+            $agreementInsert,
+            $sql,
+            1,
+            $agreementsCount
+        );
+
+        if ($commitCount !== 1 || $allowCount !== 1 || $singleCount !== 1
+            || $dateCount !== 1 || $titleCount !== 1 || $itemsCount !== 1 || $agreementsCount !== 1) {
+            throw new RuntimeException('ساختار اسکریپت V6 با نسخه مورد انتظار مطابقت ندارد؛ ثبت متوقف شد.');
+        }
+
+        // Match the explicit duplicate rule: PriceList.CreationDate must be
+        // the Pricing InquiryDate minute, not the web server's current time.
+        $sql = str_replace('SET @Now=GETDATE();', 'SET @Now=@StartDate;', $sql, $nowCount);
+        if ($nowCount !== 1) {
+            throw new RuntimeException('نگاشت CreationDate در اسکریپت V6 قابل اعمال نیست؛ ثبت متوقف شد.');
+        }
+
+        $lockStatement = "IF @LockResult<0 THROW 52022,'Test coordination lock failed.',1;";
+        $duplicateGuard = $lockStatement . "
+    IF EXISTS (
+        SELECT 1
+        FROM SLS3.PriceList AS pl WITH (UPDLOCK,HOLDLOCK)
+        INNER JOIN SLS3.PriceListItem AS pli ON pli.PriceListRef=pl.PriceListID
+        INNER JOIN SLS3.Product AS p ON p.ProductID=pli.ProductRef
+        INNER JOIN @Items AS src ON src.ProductCode=p.Number
+        WHERE pl.CreationDate>=@StartDate
+          AND pl.CreationDate<DATEADD(MINUTE,1,@StartDate)
+    )
+        THROW 52053,'Product and InquiryDate minute already registered.',1;";
+        $sql = str_replace($lockStatement, $duplicateGuard, $sql, $guardCount);
+        if ($guardCount !== 1) {
+            throw new RuntimeException('محافظ ثبت تکراری در V6 اضافه نشد؛ ثبت متوقف شد.');
+        }
+
+        // Remove SQLCMD batch separators; PDO_SQLSRV executes the full T-SQL batch.
+        $sql = preg_replace('/^\\s*GO\\s*$/mi', '', $sql);
+        $statement = $this->pdo->query($sql);
+        $summary = null;
+        do {
+            if ($statement->columnCount() > 0) {
+                while (($row = $statement->fetch(PDO::FETCH_ASSOC)) !== false) {
+                    if (array_key_exists('PriceListID', $row) && array_key_exists('PriceListNumber', $row)) {
+                        $summary = $row;
+                    }
+                }
+            }
+        } while ($statement->nextRowset());
+
+        if (!is_array($summary) || (int) ($summary['State'] ?? 0) !== 1) {
+            throw new RuntimeException('خروجی ثبت V6 کامل نیست؛ نتیجه نهایی قابل تأیید نیست.');
+        }
+
+        return $summary;
+    }
+
     public static function dateTimeString(mixed $value): string
     {
         if ($value instanceof DateTimeInterface) {
