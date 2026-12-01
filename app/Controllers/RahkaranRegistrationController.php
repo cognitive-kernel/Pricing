@@ -73,9 +73,14 @@ final class RahkaranRegistrationController
                     throw new \RuntimeException('کد کالا، تاریخ یا مبلغ نهایی معتبر نیست.');
                 }
                 $minute = substr($date, 0, 16);
-                $start = DateTimeImmutable::createFromFormat('Y-m-d H:i', $minute);
+                if (!RahkaranRegistrationService::isValidDateTimeString($date)) {
+                    throw new \RuntimeException(
+                        'تاریخ استعلام نامعتبر است. مقدار دریافتی: ' . ($date !== '' ? $date : '[خالی]')
+                    );
+                }
+                $start = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $minute);
                 if (!$start) {
-                    throw new \RuntimeException('تاریخ استعلام معتبر نیست.');
+                    throw new \RuntimeException('تبدیل دقیقه استعلام به تاریخ میلادی ناموفق بود.');
                 }
                 $startDate = $start->format('Y-m-d H:i:00');
                 $endDate = $start->modify('+1 minute')->format('Y-m-d H:i:s');
