@@ -1,4 +1,4 @@
-<?php use App\\Core\\Security; ?>
+<?php use App\Core\Security; ?>
 <?php
 $priceListFields = [
     'PriceListID','ConfirmationDate','CreationDate','Creator','CurrencyRef','EndDate',
