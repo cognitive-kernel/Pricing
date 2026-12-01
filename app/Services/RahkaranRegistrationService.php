@@ -440,6 +440,18 @@ final class RahkaranRegistrationService
             return '';
         }
 
-        return str_replace('T', ' ', substr($value, 0, 19));
+        // ProductPriceMonitor.InquiryDate may be a SQL DATE (without a time).
+        // Normalize date-only values to midnight so registration uses one
+        // consistent datetime representation instead of rejecting valid dates.
+        if (preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $value)) {
+            return $value . ' 00:00:00';
+        }
+
+        $normalized = str_replace('T', ' ', substr($value, 0, 19));
+        if (preg_match('/^\\d{4}-\\d{2}-\\d{2} \\d{2}:\\d{2}$/', $normalized)) {
+            return $normalized . ':00';
+        }
+
+        return $normalized;
     }
 }
