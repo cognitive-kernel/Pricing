@@ -41,13 +41,13 @@ final class RahkaranRegistrationController
                 )
                 SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.Source,m.Price,m.UnitID,
                        m.PaymentAgreementID,m.discountperc,m.grossprice,m.opration,m.netamount,
-                       m.payagrementperc,m.BasedOnPriceMonitorID,m.CreatedDate,m.IsCompanySource
-                FROM latest_approved_rows m
-                WHERE NOT EXISTS (
-                    SELECT 1
-                    FROM latest_approved_rows child
-                    WHERE child.BasedOnPriceMonitorID=m.PriceMonitorID
-                )";
+                       m.payagrementperc,m.BasedOnPriceMonitorID,m.CreatedDate,m.IsCompanySource,
+                       CASE WHEN m.BasedOnPriceMonitorID IS NOT NULL OR EXISTS (
+                           SELECT 1
+                           FROM latest_approved_rows child
+                           WHERE child.BasedOnPriceMonitorID=m.PriceMonitorID
+                       ) THEN 1 ELSE 0 END AS IsQueue
+                FROM latest_approved_rows m";
         $params = [];
         if ($q !== '') {
             $sql .= " AND (CONVERT(varchar(100),m.ProductCode) LIKE :code OR m.Source LIKE :source)";
@@ -91,7 +91,7 @@ final class RahkaranRegistrationController
 
         $headers = [];
         foreach ($rows as $row) {
-            $isQueue = !empty($row['BasedOnPriceMonitorID']);
+            $isQueue = (int)($row['IsQueue'] ?? 0) === 1;
             $isBulk = !$isQueue && (int)$row['IsCompanySource'] === 1;
             $type = $isQueue ? 'queue' : ($isBulk ? 'bulk' : 'list');
             $source = trim((string)$row['Source']);
