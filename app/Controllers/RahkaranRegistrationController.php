@@ -20,21 +20,25 @@ final class RahkaranRegistrationController
 
         $q = trim((string)($_GET['q'] ?? ''));
         $pdo = Database::connection();
-        $sql = "WITH latest_dates AS (
-                    SELECT ProductCode,MAX(InquiryDate) AS latest_date
-                    FROM dbo.ProductPriceMonitor
-                    GROUP BY ProductCode
+        $sql = "WITH ranked_prices AS (
+                    SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.Source,m.Price,m.UnitID,
+                           m.PaymentAgreementID,m.discountperc,m.grossprice,m.opration,m.netamount,
+                           m.payagrementperc,m.BasedOnPriceMonitorID,m.CreatedDate,m.Approved,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY m.ProductCode,m.PaymentAgreementID
+                               ORDER BY m.InquiryDate DESC,m.PriceMonitorID DESC
+                           ) AS agreement_row_number,
+                           CASE WHEN EXISTS (
+                               SELECT 1 FROM dbo.SupplierCO c
+                               WHERE LTRIM(RTRIM(CONVERT(nvarchar(255),c.listname)))=LTRIM(RTRIM(m.Source))
+                           ) THEN 1 ELSE 0 END AS IsCompanySource
+                    FROM dbo.ProductPriceMonitor m
                 )
                 SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.Source,m.Price,m.UnitID,
                        m.PaymentAgreementID,m.discountperc,m.grossprice,m.opration,m.netamount,
-                       m.payagrementperc,m.BasedOnPriceMonitorID,m.CreatedDate,
-                       CASE WHEN EXISTS (
-                           SELECT 1 FROM dbo.SupplierCO c
-                           WHERE LTRIM(RTRIM(CONVERT(nvarchar(255),c.listname)))=LTRIM(RTRIM(m.Source))
-                       ) THEN 1 ELSE 0 END AS IsCompanySource
-                FROM dbo.ProductPriceMonitor m
-                INNER JOIN latest_dates ld ON ld.ProductCode=m.ProductCode AND ld.latest_date=m.InquiryDate
-                WHERE ISNULL(m.Approved,0)=1";
+                       m.payagrementperc,m.BasedOnPriceMonitorID,m.CreatedDate,m.IsCompanySource
+                FROM ranked_prices m
+                WHERE m.agreement_row_number=1 AND ISNULL(m.Approved,0)=1";
         $params = [];
         if ($q !== '') {
             $sql .= " AND (CONVERT(varchar(100),m.ProductCode) LIKE :code OR m.Source LIKE :source)";
