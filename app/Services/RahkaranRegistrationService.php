@@ -309,17 +309,23 @@ final class RahkaranRegistrationService
         $sql = preg_replace('/^\\s*GO\\s*$/mi', '', $sql);
         $statement = $this->pdo->query($sql);
         $summary = null;
+        $executionResult = null;
         do {
             if ($statement->columnCount() > 0) {
                 while (($row = $statement->fetch(PDO::FETCH_ASSOC)) !== false) {
                     if (array_key_exists('PriceListID', $row) && array_key_exists('PriceListNumber', $row)) {
                         $summary = $row;
                     }
+                    if (array_key_exists('ExecutionResult', $row)) {
+                        $executionResult = (string)$row['ExecutionResult'];
+                    }
                 }
             }
         } while ($statement->nextRowset());
 
-        if (!is_array($summary) || (int) ($summary['State'] ?? 0) !== 1) {
+        if (!is_array($summary) || (int) ($summary['State'] ?? 0) !== 1
+            || (int) ($summary['RequestedCommitOnClone'] ?? 0) !== 1
+            || !str_contains((string)$executionResult, 'COMMITTED ON TEST CLONE ONLY')) {
             throw new RuntimeException('خروجی ثبت V6 کامل نیست؛ نتیجه نهایی قابل تأیید نیست.');
         }
 
