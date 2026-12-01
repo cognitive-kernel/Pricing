@@ -166,7 +166,8 @@ final class RahkaranRegistrationController
         } catch (\Throwable $e) {
             error_log('Rahkaran V6 registration failed: ' . $e->getMessage());
             $errorCode = $registeredCount > 0 ? 'partial_failure' : 'failed';
-            $message = rawurlencode(mb_substr($e->getMessage(), 0, 350));
+            $errorText = $e->getMessage();
+            $message = rawurlencode(function_exists('mb_substr') ? mb_substr($errorText, 0, 350) : substr($errorText, 0, 350));
             Security::redirect('/rahkaran/registration?registered=' . $registeredCount . '&registration_error=' . $errorCode . '&registration_message=' . $message);
         }
 
