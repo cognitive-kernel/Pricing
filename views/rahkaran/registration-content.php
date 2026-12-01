@@ -32,7 +32,7 @@ $registrationError = (string)($_GET['registration_error'] ?? '');
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
         <h4 class="mb-1">ثبت در راهکاران</h4>
-        <div class="text-muted small">آخرین ردیف تأییدشده هر کالا و توافق پرداخت؛ مقصد ثبت فقط دیتابیس آزمایشی است.</div>
+        <div class="text-muted small">آخرین ردیف تأییدشده هر توافق پرداخت نمایش داده می‌شود؛ ثبت فقط توافق‌های هم‌کالا، هم‌تاریخ و هم‌مبلغ را در یک سربرگ قرار می‌دهد و تاریخ‌های متفاوت جدا ثبت می‌شوند. مقصد ثبت فقط دیتابیس آزمایشی است.</div>
     </div>
     <?php if ($connectionStatus): ?>
         <span class="badge text-bg-success">اتصال آزمایشی برقرار</span>
