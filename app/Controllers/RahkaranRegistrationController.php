@@ -20,7 +20,12 @@ final class RahkaranRegistrationController
 
         $q = trim((string)($_GET['q'] ?? ''));
         $pdo = Database::connection();
-        $sql = "SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.Source,m.Price,m.UnitID,
+        $sql = "WITH latest_dates AS (
+                    SELECT ProductCode,MAX(InquiryDate) AS latest_date
+                    FROM dbo.ProductPriceMonitor
+                    GROUP BY ProductCode
+                )
+                SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.Source,m.Price,m.UnitID,
                        m.PaymentAgreementID,m.discountperc,m.grossprice,m.opration,m.netamount,
                        m.payagrementperc,m.BasedOnPriceMonitorID,m.CreatedDate,
                        CASE WHEN EXISTS (
@@ -28,6 +33,7 @@ final class RahkaranRegistrationController
                            WHERE LTRIM(RTRIM(CONVERT(nvarchar(255),c.listname)))=LTRIM(RTRIM(m.Source))
                        ) THEN 1 ELSE 0 END AS IsCompanySource
                 FROM dbo.ProductPriceMonitor m
+                INNER JOIN latest_dates ld ON ld.ProductCode=m.ProductCode AND ld.latest_date=m.InquiryDate
                 WHERE ISNULL(m.Approved,0)=1";
         $params = [];
         if ($q !== '') {
