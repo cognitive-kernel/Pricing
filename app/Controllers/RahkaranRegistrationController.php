@@ -93,11 +93,12 @@ final class RahkaranRegistrationController
             }
 
             // Group selected, still-unregistered agreements only.
-            // Same product + inquiry minute + net fee => one PriceList header.
+            // Same product + inquiry day + net fee => one PriceList header.
             $groups = [];
             foreach ($selectedRows as $row) {
                 $code = trim((string)$row['ProductCode']);
                 $date = RahkaranRegistrationService::dateTimeString($row['InquiryDate']);
+                $day = substr($date, 0, 10);
                 $minute = substr($date, 0, 16);
                 $agreementId = (int)$row['PaymentAgreementID'];
                 $registeredKey = $code . '|' . $minute . '|' . $agreementId;
@@ -110,16 +111,16 @@ final class RahkaranRegistrationController
                     throw new \RuntimeException('مبلغ خالص یکی از توافق‌های انتخاب‌شده معتبر نیست.');
                 }
                 $feeSql = number_format($fee, 6, '.', '');
-                $groupKey = $code . '|' . $minute . '|' . $feeSql;
+                $groupKey = $code . '|' . $day . '|' . $feeSql;
 
                 if (!isset($groups[$groupKey])) {
-                    $startDate = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $minute);
+                    $startDate = DateTimeImmutable::createFromFormat('!Y-m-d', $day);
                     if (!$startDate) {
-                        throw new \RuntimeException('تبدیل دقیقه استعلام به تاریخ میلادی ناموفق بود.');
+                        throw new \RuntimeException('تبدیل روز استعلام به تاریخ میلادی ناموفق بود.');
                     }
                     $groups[$groupKey] = [
                         'code' => $code,
-                        'date' => $startDate->format('Y-m-d H:i:00'),
+                        'date' => $startDate->format('Y-m-d 00:00:00'),
                         'fee' => $fee,
                         'agreements' => [],
                     ];
