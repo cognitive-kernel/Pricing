@@ -100,7 +100,7 @@ $registrationError = (string)($_GET['registration_error'] ?? '');
             <tbody>
             <?php foreach ($items as $item): ?>
                 <tr>
-                    <td><input class="form-check-input" type="checkbox" name="group_keys[]" value="<?= Security::e(implode(',', array_column($item['rows'], 'id'))) ?>" aria-label="انتخاب گروه <?= Security::e($item['code']) ?>"></td>
+                    <td><input class="form-check-input" type="checkbox" name="group_keys[]" value="<?= Security::e(implode(',', array_column($item['rows'], 'id'))) ?>" aria-label="انتخاب گروه <?= Security::e($item['code']) ?>" <?= $canRegister ? '' : 'disabled' ?>></td>
                     <td><span class="badge text-bg-<?= $item['type'] === 'queue' ? 'success' : ($item['type'] === 'bulk' ? 'primary' : 'secondary') ?>"><?= Security::e($item['type_title']) ?></span></td>
                     <td><?= Security::e($item['code']) ?></td>
                     <td><?= Security::e($item['name'] ?: 'نام کالا در دیتابیس آزمایشی پیدا نشد') ?></td>
