@@ -135,11 +135,10 @@ final class RahkaranRegistrationController
                     }
                 ));
 
-                $completeIds = array_map(static fn(array $r): int => (int)$r['PriceMonitorID'], $completeRows);
-                sort($completeIds);
-                if ($completeIds !== $ids) {
-                    throw new \RuntimeException('همه توافق‌های پرداختِ ثبت‌نشده با تاریخ و مبلغ یکسان باید یکجا انتخاب شوند.');
-                }
+                // The selected row identifies the product/date/amount group.
+                // Register every latest-approved, not-yet-registered agreement
+                // in that exact group automatically; the user need not select
+                // each payment agreement individually.
 
                 $agreementIds = array_values(array_unique(array_map(
                     static fn(array $r): int => (int)$r['PaymentAgreementID'],
