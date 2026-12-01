@@ -130,6 +130,7 @@ final class RahkaranRegistrationController
                         'type_title' => $isQueue ? 'Queue' : ($isBulk ? 'Bulk' : 'List'),
                         'code' => $code,
                         'name' => (string) ($product['Name'] ?? ''),
+                        'product_id' => (int) ($product['ProductID'] ?? 0),
                         'date' => $date,
                         'date_jalali' => $dateJalali,
                         'unit' => (string) ($product['UnitName'] ?? ''),
