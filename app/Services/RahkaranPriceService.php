@@ -70,6 +70,46 @@ final class RahkaranPriceService
         return $this->pdo->query($sql)->fetchAll();
     }
 
+    /**
+     * Fetch product names and base units directly from the product master.
+     * This intentionally does not depend on stock or price-list availability.
+     */
+    public function productDetailsByCodes(array $codes): array
+    {
+        $wanted = array_values(array_unique(array_filter(array_map(
+            static fn($code): string => trim((string) $code),
+            $codes
+        ), static fn(string $code): bool => $code !== '')));
+
+        if (!$wanted) {
+            return [];
+        }
+
+        $in = implode(',', array_fill(0, count($wanted), '?'));
+        $sql = '
+            SELECT
+                p.Number AS Code,
+                p.Name AS Name,
+                p.UnitRef AS Announcement_unit_id,
+                u.Name AS Announcement_unit
+            FROM SLS3.Product AS p
+            LEFT JOIN GNR3.Unit AS u ON u.UnitID = p.UnitRef
+            WHERE p.Number IN (' . $in . ')';
+
+        $statement = $this->pdo->prepare($sql);
+        $statement->execute($wanted);
+
+        $rows = [];
+        foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $code = trim((string) ($row['Code'] ?? ''));
+            if ($code !== '') {
+                $rows[$code] = $row;
+            }
+        }
+
+        return $rows;
+    }
+
     public function rowsByCodes(array $codes): array
     {
         $wanted = array_values(array_unique(array_filter(array_map(
