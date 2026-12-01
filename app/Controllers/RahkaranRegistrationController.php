@@ -110,7 +110,7 @@ final class RahkaranRegistrationController
                   AND TRY_CONVERT(decimal(28,6),netamount)=TRY_CONVERT(decimal(28,6),?)";
                 $completeStatement = $pricing->prepare($completeSql);
                 $completeStatement->execute([$code, $startDate, $endDate, $feeSql]);
-                $completeRows = $completeStatement->fetchAll(\\PDO::FETCH_ASSOC);
+                $completeRows = $completeStatement->fetchAll(\PDO::FETCH_ASSOC);
 
                 // Keep only agreements not already registered on the TEST Rahkaran database.
                 $completeRegisteredKeys = $rahkaran->registeredProductAgreementKeys(array_map(
@@ -133,7 +133,7 @@ final class RahkaranRegistrationController
                 $completeIds = array_map(static fn(array $r): int => (int)$r['PriceMonitorID'], $completeRows);
                 sort($completeIds);
                 if ($completeIds !== $ids) {
-                    throw new \\RuntimeException('همه توافق‌های پرداختِ ثبت‌نشده با تاریخ و مبلغ یکسان باید یکجا انتخاب شوند.');
+                    throw new \RuntimeException('همه توافق‌های پرداختِ ثبت‌نشده با تاریخ و مبلغ یکسان باید یکجا انتخاب شوند.');
                 }
 
                 $agreementIds = array_values(array_unique(array_map(
@@ -141,7 +141,7 @@ final class RahkaranRegistrationController
                     $completeRows
                 )));
                 if (!$agreementIds || in_array(0, $agreementIds, true)) {
-                    throw new \\RuntimeException('شناسه توافق پرداخت معتبر نیست.');
+                    throw new \RuntimeException('شناسه توافق پرداخت معتبر نیست.');
                 }
 
                 $products = $rahkaran->productDetailsByCodes([$code]);
