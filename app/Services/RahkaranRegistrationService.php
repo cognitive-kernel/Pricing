@@ -193,6 +193,63 @@ final class RahkaranRegistrationService
     }
 
     /**
+     * Return registered product/date/payment-agreement keys.
+     *
+     * @param array<int, array{code:string,date:string,agreement_id:int}> $pairs
+     * @return array<string, bool>
+     */
+    public function registeredProductAgreementKeys(array $pairs): array
+    {
+        $conditions = [];
+        $params = [];
+        foreach ($pairs as $pair) {
+            $code = trim((string) ($pair['code'] ?? ''));
+            $date = self::dateTimeString($pair['date'] ?? '');
+            $agreementId = (int) ($pair['agreement_id'] ?? 0);
+            if ($code === '' || strlen($date) < 16 || $agreementId <= 0) {
+                continue;
+            }
+
+            $start = DateTimeImmutable::createFromFormat('Y-m-d H:i', substr($date, 0, 16));
+            if (!$start) {
+                continue;
+            }
+
+            $conditions[] = '(p.Number = ? AND pl.CreationDate >= ? AND pl.CreationDate < ? AND rr.PaymentAgreementRef = ?)';
+            $params[] = $code;
+            $params[] = $start->format('Y-m-d H:i:s');
+            $params[] = $start->modify('+1 minute')->format('Y-m-d H:i:s');
+            $params[] = $agreementId;
+        }
+
+        if (!$conditions) {
+            return [];
+        }
+
+        $sql = 'SELECT DISTINCT p.Number AS ProductCode,
+                       CONVERT(varchar(16), pl.CreationDate, 120) AS CreationMinute,
+                       rr.PaymentAgreementRef
+                FROM SLS3.PriceList AS pl
+                INNER JOIN SLS3.PriceListItem AS pli ON pli.PriceListRef = pl.PriceListID
+                INNER JOIN SLS3.Product AS p ON p.ProductID = pli.ProductRef
+                INNER JOIN SLS3.PriceListResultRow AS rr ON rr.PriceListRef = pl.PriceListID
+                WHERE ' . implode(' OR ', $conditions);
+
+        $statement = $this->pdo->prepare($sql);
+        $statement->execute($params);
+
+        $registered = [];
+        foreach ($statement->fetchAll() as $row) {
+            $key = trim((string) $row['ProductCode']) . '|'
+                . trim((string) $row['CreationMinute']) . '|'
+                . (int) $row['PaymentAgreementRef'];
+            $registered[$key] = true;
+        }
+
+        return $registered;
+    }
+
+    /**
      * Execute the user's V6 test-clone script for one product/price group.
      * The script itself enforces IT-Soleymani/Rahkaran_sg3 and commits only
      * because this application action is an explicit registration request.
@@ -295,11 +352,13 @@ final class RahkaranRegistrationService
         FROM SLS3.PriceList AS pl
         INNER JOIN SLS3.PriceListItem AS pli ON pli.PriceListRef=pl.PriceListID
         INNER JOIN SLS3.Product AS p ON p.ProductID=pli.ProductRef
+        INNER JOIN SLS3.PriceListResultRow AS rr ON rr.PriceListRef=pl.PriceListID
         INNER JOIN @Items AS src ON src.ProductCode=p.Number
+        INNER JOIN @Agreements AS requested ON requested.PaymentAgreementRef=rr.PaymentAgreementRef
         WHERE pl.CreationDate>=@StartDate
           AND pl.CreationDate<DATEADD(MINUTE,1,@StartDate)
     )
-        THROW 52053,'Product and InquiryDate minute already registered.',1;";
+        THROW 52053,'Product, InquiryDate minute and PaymentAgreement already registered.',1;";
         $sql = str_replace($reservationLockQuery, $duplicateGuard, $sql, $guardCount);
         if ($guardCount !== 1) {
             throw new RuntimeException('محافظ ثبت تکراری در V6 اضافه نشد؛ ثبت متوقف شد.');
