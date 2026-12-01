@@ -1,4 +1,4 @@
-<?php use App\\Core\\Security; ?>
+<?php use App\Core\Security; ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div><h4 class="mb-1">ثبت در راهکاران</h4><div class="text-muted small">پیش‌نمایش موارد تأییدشده؛ در این نسخه هیچ داده‌ای در راهکاران ثبت نمی‌شود.</div></div>
     <span class="badge text-bg-info">فقط پیش‌نمایش</span>
