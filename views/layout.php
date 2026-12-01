@@ -10,6 +10,7 @@ use App\Services\PermissionService;
 $menus=[
  'عملیات قیمت'=>[
   ['prices.view','لیست قیمت‌ها','/pricing/public/prices'],
+  ['prices.approvals.view','ثبت در راهکاران','/pricing/public/rahkaran/registration'],
   ['prices.create','ثبت قیمت','/pricing/public/prices/create'],
   ['prices.queue.view','لیستی','/pricing/public/prices/queue'],
   ['products.bulk','شرکتی','/pricing/public/products/bulk'],
