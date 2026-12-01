@@ -91,8 +91,8 @@ final class RahkaranRegistrationController
                     }
                 }
 
-                // Re-read the complete latest-approved agreement set for this exact
-                // product, inquiry minute and final amount; partial group registration is rejected.
+                // Read the complete latest-approved set from Pricing only.
+                // Rahkaran registration status is checked through its own connection below.
                 $completeSql = "WITH ranked_prices AS (
                     SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.PaymentAgreementID,
                            m.netamount,m.Approved,
@@ -102,53 +102,46 @@ final class RahkaranRegistrationController
                            ) AS agreement_row_number
                     FROM dbo.ProductPriceMonitor AS m
                 )
-                SELECT PriceMonitorID,PaymentAgreementID
+                SELECT PriceMonitorID,ProductCode,InquiryDate,PaymentAgreementID
                 FROM ranked_prices
                 WHERE agreement_row_number=1 AND ISNULL(Approved,0)=1
                   AND ProductCode=?
                   AND InquiryDate>=? AND InquiryDate<?
-                  AND TRY_CONVERT(decimal(28,6),netamount)=TRY_CONVERT(decimal(28,6),?)
-                  AND NOT EXISTS (
-                      SELECT 1
-                      FROM SLS3.PriceList AS pl
-                      INNER JOIN SLS3.PriceListItem AS pli ON pli.PriceListRef=pl.PriceListID
-                      INNER JOIN SLS3.Product AS p ON p.ProductID=pli.ProductRef
-                      INNER JOIN SLS3.PriceListResultRow AS rr ON rr.PriceListRef=pl.PriceListID
-                      WHERE p.Number=ranked_prices.ProductCode
-                        AND rr.PaymentAgreementRef=ranked_prices.PaymentAgreementID
-                        AND pl.CreationDate>=?
-                        AND pl.CreationDate<?
-                  )";
+                  AND TRY_CONVERT(decimal(28,6),netamount)=TRY_CONVERT(decimal(28,6),?)";
                 $completeStatement = $pricing->prepare($completeSql);
-                $completeStatement->execute([$code, $startDate, $endDate, $feeSql, $startDate, $endDate]);
-                $completeRows = $completeStatement->fetchAll(\PDO::FETCH_ASSOC);
+                $completeStatement->execute([$code, $startDate, $endDate, $feeSql]);
+                $completeRows = $completeStatement->fetchAll(\\PDO::FETCH_ASSOC);
+
+                // Keep only agreements not already registered on the TEST Rahkaran database.
+                $completeRegisteredKeys = $rahkaran->registeredProductAgreementKeys(array_map(
+                    static fn(array $row): array => [
+                        'code' => $code,
+                        'date' => RahkaranRegistrationService::dateTimeString($row['InquiryDate'] ?? ''),
+                        'agreement_id' => (int) $row['PaymentAgreementID'],
+                    ],
+                    $completeRows
+                ));
+                $completeRows = array_values(array_filter(
+                    $completeRows,
+                    static function (array $row) use ($code, $completeRegisteredKeys): bool {
+                        $rowDate = RahkaranRegistrationService::dateTimeString($row['InquiryDate'] ?? '');
+                        $key = $code . '|' . substr($rowDate, 0, 16) . '|' . (int) $row['PaymentAgreementID'];
+                        return !isset($completeRegisteredKeys[$key]);
+                    }
+                ));
+
                 $completeIds = array_map(static fn(array $r): int => (int)$r['PriceMonitorID'], $completeRows);
                 sort($completeIds);
                 if ($completeIds !== $ids) {
-                    throw new \RuntimeException('همه توافق‌های هم‌قیمت این گروه باید یکجا انتخاب شوند.');
+                    throw new \\RuntimeException('همه توافق‌های پرداختِ ثبت‌نشده با تاریخ و مبلغ یکسان باید یکجا انتخاب شوند.');
                 }
 
                 $agreementIds = array_values(array_unique(array_map(
                     static fn(array $r): int => (int)$r['PaymentAgreementID'],
                     $completeRows
                 )));
-                if (in_array(0, $agreementIds, true)) {
-                    throw new \RuntimeException('شناسه توافق پرداخت معتبر نیست.');
-                }
-
-                $registered = $rahkaran->registeredProductAgreementKeys(array_map(
-                    static fn(array $row): array => [
-                        'code' => $code,
-                        'date' => $date,
-                        'agreement_id' => (int) $row['PaymentAgreementID'],
-                    ],
-                    $selectedRows
-                ));
-                foreach ($selectedRows as $selectedRow) {
-                    $registeredKey = $code . '|' . $minute . '|' . (int) $selectedRow['PaymentAgreementID'];
-                    if (isset($registered[$registeredKey])) {
-                        throw new \RuntimeException('یکی از توافق‌های پرداخت این گروه قبلاً در راهکاران ثبت شده است.');
-                    }
+                if (!$agreementIds || in_array(0, $agreementIds, true)) {
+                    throw new \\RuntimeException('شناسه توافق پرداخت معتبر نیست.');
                 }
 
                 $products = $rahkaran->productDetailsByCodes([$code]);
@@ -173,7 +166,8 @@ final class RahkaranRegistrationController
         } catch (\Throwable $e) {
             error_log('Rahkaran V6 registration failed: ' . $e->getMessage());
             $errorCode = $registeredCount > 0 ? 'partial_failure' : 'failed';
-            Security::redirect('/rahkaran/registration?registered=' . $registeredCount . '&registration_error=' . $errorCode);
+            $message = rawurlencode(mb_substr($e->getMessage(), 0, 350));
+            Security::redirect('/rahkaran/registration?registered=' . $registeredCount . '&registration_error=' . $errorCode . '&registration_message=' . $message);
         }
 
         Security::redirect('/rahkaran/registration?registered=' . $registeredCount);
@@ -291,7 +285,9 @@ final class RahkaranRegistrationController
                 if ($priceGroupKey === '' || $priceGroupKey === '-0') {
                     $priceGroupKey = '0';
                 }
-                $groupKey = $key . '|net:' . $priceGroupKey;
+                // Payment agreements stay separate in the table; equal product/date/fee rows
+                // form one registration group and create separate ResultRows under one header.
+                $groupKey = $code . '|' . $minute . '|net:' . $priceGroupKey;
 
                 if (!isset($items[$groupKey])) {
                     $items[$groupKey] = [
