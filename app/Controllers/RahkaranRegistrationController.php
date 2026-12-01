@@ -50,11 +50,11 @@ final class RahkaranRegistrationController
             foreach (array_chunk($selectedIds, 1500) as $idBatch) {
                 $idMarks = implode(',', array_fill(0, count($idBatch), '?'));
                 $latestSql = "WITH ranked_prices AS (
-                    SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.PaymentAgreementID,
+                    SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.CreatedDate,m.PaymentAgreementID,
                            m.netamount,m.Approved,
                            ROW_NUMBER() OVER (
                                PARTITION BY m.ProductCode,m.PaymentAgreementID
-                               ORDER BY m.InquiryDate DESC,m.PriceMonitorID DESC
+                               ORDER BY m.CreatedDate DESC,m.PriceMonitorID DESC
                            ) AS agreement_row_number
                     FROM dbo.ProductPriceMonitor AS m
                 )
@@ -187,7 +187,7 @@ final class RahkaranRegistrationController
                            m.payagrementperc,m.BasedOnPriceMonitorID,m.CreatedDate,m.Approved,
                            ROW_NUMBER() OVER (
                                PARTITION BY m.ProductCode,m.PaymentAgreementID
-                               ORDER BY m.InquiryDate DESC,m.PriceMonitorID DESC
+                               ORDER BY m.CreatedDate DESC,m.PriceMonitorID DESC
                            ) AS agreement_row_number,
                            CASE WHEN EXISTS (
                                SELECT 1 FROM dbo.SupplierCO c
