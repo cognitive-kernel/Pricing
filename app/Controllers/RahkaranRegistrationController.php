@@ -263,7 +263,7 @@ final class RahkaranRegistrationController
                 foreach (array_chunk($codes, 1000) as $codeBatch) {
                     $latestRegisteredDates += $rahkaran->latestRegisteredProductDatesByCodes($codeBatch);
                 }
-            } catch (\\Throwable $latestDateError) {
+            } catch (\Throwable $latestDateError) {
                 // A failure in the optional historical-date filter must not erase
                 // otherwise valid preview rows. Exact duplicate keys are still checked.
                 error_log('Rahkaran latest registered-date filter failed: ' . $latestDateError->getMessage());
