@@ -65,7 +65,7 @@ final class RahkaranRegistrationController
                     $agreementTitles = $rahkaran->paymentAgreementTitlesByIds($agreementIds);
                 }
                 if ($codes) {
-                    $productRows = $rahkaran->rowsByCodes($codes);
+                    $productRows = $rahkaran->productDetailsByCodes($codes);
                     foreach ($productRows as $code => $productRow) {
                         $productNames[trim((string)$code)] = (string)($productRow['Name'] ?? '');
                         $unitNames[(int)($productRow['Announcement_unit_id'] ?? 0)] = (string)($productRow['Announcement_unit'] ?? '');
