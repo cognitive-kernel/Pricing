@@ -22,19 +22,21 @@ final class PriceApprovalController
 
         $q = trim((string) ($_GET['q'] ?? ''));
         $pdo = Database::connection();
-        $sql = "WITH latest_dates AS (
-            SELECT ProductCode, MAX(InquiryDate) AS latest_date
-            FROM dbo.ProductPriceMonitor
-            GROUP BY ProductCode
+        $sql = "WITH ranked_records AS (
+            SELECT m.*,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY m.ProductCode, m.PaymentAgreementID
+                       ORDER BY m.InquiryDate DESC, m.PriceMonitorID DESC
+                   ) AS agreement_row_number
+            FROM dbo.ProductPriceMonitor m
         )
         SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.Source,m.Price,m.UnitID,
                m.CreatedDate,m.PaymentAgreementID,m.discountperc,m.grossprice,m.opration,
                m.netamount,m.payagrementperc,m.userid,m.Approved,m.isexported,
                u.username AS CreatorUsername
-        FROM dbo.ProductPriceMonitor m
-        INNER JOIN latest_dates ld ON ld.ProductCode=m.ProductCode AND ld.latest_date=m.InquiryDate
+        FROM ranked_records m
         LEFT JOIN dbo.users u ON u.id=m.userid
-        WHERE 1=1";
+        WHERE m.agreement_row_number=1";
         $params = [];
         if ($q !== '') {
             $sql .= " AND (CONVERT(varchar(100),m.ProductCode) LIKE :qcode OR m.Source LIKE :qsource)";
@@ -164,19 +166,21 @@ final class PriceApprovalController
         PermissionService::require(Auth::userId(), 'prices.approvals.view');
 
         $pdo = Database::connection();
-        $sql = "WITH latest_dates AS (
-            SELECT ProductCode, MAX(InquiryDate) AS latest_date
-            FROM dbo.ProductPriceMonitor
-            GROUP BY ProductCode
+        $sql = "WITH ranked_records AS (
+            SELECT m.*,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY m.ProductCode, m.PaymentAgreementID
+                       ORDER BY m.InquiryDate DESC, m.PriceMonitorID DESC
+                   ) AS agreement_row_number
+            FROM dbo.ProductPriceMonitor m
         )
         SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.Source,m.Price,m.UnitID,
                m.CreatedDate,m.PaymentAgreementID,m.discountperc,m.grossprice,m.opration,
                m.netamount,m.payagrementperc,m.userid,m.Approved,m.isexported,
                u.username AS CreatorUsername
-        FROM dbo.ProductPriceMonitor m
-        INNER JOIN latest_dates ld
-            ON ld.ProductCode=m.ProductCode AND ld.latest_date=m.InquiryDate
+        FROM ranked_records m
         LEFT JOIN dbo.users u ON u.id=m.userid
+        WHERE m.agreement_row_number=1
         ORDER BY m.ProductCode,m.PaymentAgreementID,m.InquiryDate DESC,m.PriceMonitorID DESC";
 
         try {
