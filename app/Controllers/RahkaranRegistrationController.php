@@ -12,6 +12,153 @@ use App\Support\Jalali;
 
 final class RahkaranRegistrationController
 {
+    public function register(): void
+    {
+        Auth::requireLogin();
+        PermissionService::require(Auth::userId(), 'rahkaran.registration.create');
+        Security::verifyCsrf();
+
+        $submittedGroups = $_POST['group_keys'] ?? [];
+        if (!is_array($submittedGroups) || !$submittedGroups) {
+            Security::redirect('/rahkaran/registration?registration_error=no_selection');
+        }
+
+        $pricing = Database::connection();
+        $rahkaran = RahkaranRegistrationService::instance();
+        $registeredCount = 0;
+
+        try {
+            foreach ($submittedGroups as $groupValue) {
+                $ids = array_values(array_unique(array_filter(
+                    array_map(
+                        static fn($id): int => (int) $id,
+                        explode(',', (string) $groupValue)
+                    ),
+                    static fn(int $id): bool => $id > 0
+                )));
+                sort($ids);
+                if (!$ids) {
+                    throw new \\RuntimeException('گروه انتخاب‌شده شناسه معتبر ندارد.');
+                }
+
+                $idMarks = implode(',', array_fill(0, count($ids), '?'));
+                $latestSql = "WITH ranked_prices AS (
+                    SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.PaymentAgreementID,
+                           m.netamount,m.Approved,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY m.ProductCode,m.PaymentAgreementID
+                               ORDER BY m.InquiryDate DESC,m.PriceMonitorID DESC
+                           ) AS agreement_row_number
+                    FROM dbo.ProductPriceMonitor AS m
+                )
+                SELECT PriceMonitorID,ProductCode,InquiryDate,PaymentAgreementID,netamount
+                FROM ranked_prices
+                WHERE agreement_row_number=1 AND ISNULL(Approved,0)=1
+                  AND PriceMonitorID IN ($idMarks)";
+                $selectedStatement = $pricing->prepare($latestSql);
+                $selectedStatement->execute($ids);
+                $selectedRows = $selectedStatement->fetchAll(\\PDO::FETCH_ASSOC);
+                $selectedIds = array_map(static fn(array $r): int => (int)$r['PriceMonitorID'], $selectedRows);
+                sort($selectedIds);
+                if ($selectedIds !== $ids || count($selectedRows) !== count($ids)) {
+                    throw new \\RuntimeException('داده گروه تغییر کرده یا دیگر آخرین ردیف تأییدشده نیست.');
+                }
+
+                $first = $selectedRows[0];
+                $code = trim((string)($first['ProductCode'] ?? ''));
+                $date = RahkaranRegistrationService::dateTimeString($first['InquiryDate'] ?? '');
+                if ($code === '' || $date === '' || $first['netamount'] === null) {
+                    throw new \\RuntimeException('کد کالا، تاریخ یا مبلغ نهایی معتبر نیست.');
+                }
+                $minute = substr($date, 0, 16);
+                $start = DateTimeImmutable::createFromFormat('Y-m-d H:i', $minute);
+                if (!$start) {
+                    throw new \\RuntimeException('تاریخ استعلام معتبر نیست.');
+                }
+                $startDate = $start->format('Y-m-d H:i:00');
+                $endDate = $start->modify('+1 minute')->format('Y-m-d H:i:s');
+                $fee = (float)$first['netamount'];
+                $feeSql = number_format($fee, 6, '.', '');
+
+                foreach ($selectedRows as $sourceRow) {
+                    $rowDate = RahkaranRegistrationService::dateTimeString($sourceRow['InquiryDate'] ?? '');
+                    if (trim((string)$sourceRow['ProductCode']) !== $code
+                        || substr($rowDate, 0, 16) !== $minute
+                        || number_format((float)$sourceRow['netamount'], 6, '.', '') !== $feeSql) {
+                        throw new \\RuntimeException('توافق‌های انتخاب‌شده کالا، دقیقه استعلام یا مبلغ نهایی یکسان ندارند.');
+                    }
+                }
+
+                // Re-read the complete latest-approved agreement set for this exact
+                // product, inquiry minute and final amount; partial group registration is rejected.
+                $completeSql = "WITH ranked_prices AS (
+                    SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.PaymentAgreementID,
+                           m.netamount,m.Approved,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY m.ProductCode,m.PaymentAgreementID
+                               ORDER BY m.InquiryDate DESC,m.PriceMonitorID DESC
+                           ) AS agreement_row_number
+                    FROM dbo.ProductPriceMonitor AS m
+                )
+                SELECT PriceMonitorID,PaymentAgreementID
+                FROM ranked_prices
+                WHERE agreement_row_number=1 AND ISNULL(Approved,0)=1
+                  AND ProductCode=?
+                  AND InquiryDate>=? AND InquiryDate<?
+                  AND TRY_CONVERT(decimal(28,6),netamount)=TRY_CONVERT(decimal(28,6),?)";
+                $completeStatement = $pricing->prepare($completeSql);
+                $completeStatement->execute([$code, $startDate, $endDate, $feeSql]);
+                $completeRows = $completeStatement->fetchAll(\\PDO::FETCH_ASSOC);
+                $completeIds = array_map(static fn(array $r): int => (int)$r['PriceMonitorID'], $completeRows);
+                sort($completeIds);
+                if ($completeIds !== $ids) {
+                    throw new \\RuntimeException('همه توافق‌های هم‌قیمت این گروه باید یکجا انتخاب شوند.');
+                }
+
+                $agreementIds = array_values(array_unique(array_map(
+                    static fn(array $r): int => (int)$r['PaymentAgreementID'],
+                    $completeRows
+                )));
+                if (in_array(0, $agreementIds, true)) {
+                    throw new \\RuntimeException('شناسه توافق پرداخت معتبر نیست.');
+                }
+
+                $registered = $rahkaran->registeredProductDateKeys([
+                    ['code' => $code, 'date' => $date],
+                ]);
+                $registeredKey = $code . '|' . $minute;
+                if (isset($registered[$registeredKey])) {
+                    throw new \\RuntimeException('این کالا در دقیقه استعلام موردنظر قبلاً ثبت شده است.');
+                }
+
+                $products = $rahkaran->productDetailsByCodes([$code]);
+                $product = $products[$code] ?? null;
+                if (!$product || (int)($product['ProductID'] ?? 0) <= 0
+                    || (int)($product['ProductUnitRef'] ?? 0) <= 0) {
+                    throw new \\RuntimeException('کالا یا واحد پایه آن در راهکاران پیدا نشد.');
+                }
+
+                $result = $rahkaran->registerDraftGroup(
+                    $code,
+                    (int)$product['ProductUnitRef'],
+                    $fee,
+                    $agreementIds,
+                    $startDate
+                );
+                if ((int)($result['State'] ?? 0) !== 1) {
+                    throw new \\RuntimeException('ثبت پیش‌نویس تأیید نشد.');
+                }
+                $registeredCount++;
+            }
+        } catch (\\Throwable $e) {
+            error_log('Rahkaran V6 registration failed: ' . $e->getMessage());
+            $errorCode = $registeredCount > 0 ? 'partial_failure' : 'failed';
+            Security::redirect('/rahkaran/registration?registered=' . $registeredCount . '&registration_error=' . $errorCode);
+        }
+
+        Security::redirect('/rahkaran/registration?registered=' . $registeredCount);
+    }
+
     public function index(): void
     {
         Auth::requireLogin();
