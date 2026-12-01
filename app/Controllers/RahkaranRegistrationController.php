@@ -41,7 +41,7 @@ final class RahkaranRegistrationController
             WHERE agreement_row_number=1 AND ISNULL(Approved,0)=1
               AND netamount IS NOT NULL";
             $statement = $pricing->query($latestSql);
-            $latestRows = $statement->fetchAll(\\PDO::FETCH_ASSOC);
+            $latestRows = $statement->fetchAll(\PDO::FETCH_ASSOC);
 
             if (!$latestRows) {
                 Security::redirect('/rahkaran/registration?registered=0');
@@ -56,7 +56,7 @@ final class RahkaranRegistrationController
                 $agreementId = (int)($row['PaymentAgreementID'] ?? 0);
                 if ($code === '' || !RahkaranRegistrationService::isValidDateTimeString($date)
                     || $agreementId <= 0 || !is_numeric($row['netamount'] ?? null)) {
-                    throw new \\RuntimeException('آخرین توافق تأییدشده دارای کد کالا، تاریخ، مبلغ یا شناسه توافق نامعتبر است.');
+                    throw new \RuntimeException('آخرین توافق تأییدشده دارای کد کالا، تاریخ، مبلغ یا شناسه توافق نامعتبر است.');
                 }
                 $pairs[] = ['code' => $code, 'date' => $date, 'agreement_id' => $agreementId];
             }
@@ -79,7 +79,7 @@ final class RahkaranRegistrationController
 
                 $fee = (float)$row['netamount'];
                 if (!is_finite($fee) || $fee <= 0) {
-                    throw new \\RuntimeException('مبلغ نهایی یکی از توافق‌های ثبت‌نشده معتبر نیست.');
+                    throw new \RuntimeException('مبلغ نهایی یکی از توافق‌های ثبت‌نشده معتبر نیست.');
                 }
                 $feeSql = number_format($fee, 6, '.', '');
                 $groupKey = $code . '|' . $minute . '|' . $feeSql;
@@ -87,7 +87,7 @@ final class RahkaranRegistrationController
                 if (!isset($groups[$groupKey])) {
                     $start = DateTimeImmutable::createFromFormat('!Y-m-d H:i', $minute);
                     if (!$start) {
-                        throw new \\RuntimeException('تبدیل دقیقه استعلام به تاریخ میلادی ناموفق بود.');
+                        throw new \RuntimeException('تبدیل دقیقه استعلام به تاریخ میلادی ناموفق بود.');
                     }
                     $groups[$groupKey] = [
                         'code' => $code,
@@ -107,7 +107,10 @@ final class RahkaranRegistrationController
                 static fn(array $group): string => $group['code'],
                 $groups
             )));
-            $products = $rahkaran->productDetailsByCodes($codes);
+            $products = [];
+            foreach (array_chunk($codes, 1000) as $codeBatch) {
+                $products += $rahkaran->productDetailsByCodes($codeBatch);
+            }
 
             // Each product + inquiry-minute + net-amount group creates one
             // PriceList header; each agreement remains a separate ResultRow.
@@ -115,7 +118,7 @@ final class RahkaranRegistrationController
                 $product = $products[$group['code']] ?? null;
                 if (!$product || (int)($product['ProductID'] ?? 0) <= 0
                     || (int)($product['ProductUnitRef'] ?? 0) <= 0) {
-                    throw new \\RuntimeException('کالا یا واحد پایه آن در راهکاران پیدا نشد: ' . $group['code']);
+                    throw new \RuntimeException('کالا یا واحد پایه آن در راهکاران پیدا نشد: ' . $group['code']);
                 }
 
                 $agreementIds = array_values(array_unique($group['agreements']));
@@ -128,11 +131,11 @@ final class RahkaranRegistrationController
                     $group['date']
                 );
                 if ((int)($result['State'] ?? 0) !== 1) {
-                    throw new \\RuntimeException('ثبت پیش‌نویس تأیید نشد: ' . $group['code']);
+                    throw new \RuntimeException('ثبت پیش‌نویس تأیید نشد: ' . $group['code']);
                 }
                 $registeredCount++;
             }
-        } catch (\\Throwable $e) {
+        } catch (\Throwable $e) {
             error_log('Rahkaran V6 registration failed: ' . $e->getMessage());
             $errorCode = $registeredCount > 0 ? 'partial_failure' : 'failed';
             $errorText = $e->getMessage();
