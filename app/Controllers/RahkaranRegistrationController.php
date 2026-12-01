@@ -49,20 +49,10 @@ final class RahkaranRegistrationController
             $selectedRows = [];
             foreach (array_chunk($selectedIds, 1500) as $idBatch) {
                 $idMarks = implode(',', array_fill(0, count($idBatch), '?'));
-                $latestSql = "WITH ranked_prices AS (
-                    SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.CreatedDate,m.PaymentAgreementID,
-                           m.netamount,m.Approved,
-                           ROW_NUMBER() OVER (
-                               PARTITION BY m.ProductCode,m.PaymentAgreementID
-                               ORDER BY m.CreatedDate DESC,m.PriceMonitorID DESC
-                           ) AS agreement_row_number
-                    FROM dbo.ProductPriceMonitor AS m
-                    WHERE ISNULL(m.Approved,0)=1
-                )
-                SELECT PriceMonitorID,ProductCode,InquiryDate,PaymentAgreementID,netamount
-                FROM ranked_prices
-                WHERE agreement_row_number=1
-                  AND PriceMonitorID IN ($idMarks)";
+                $latestSql = "SELECT PriceMonitorID,ProductCode,InquiryDate,PaymentAgreementID,netamount
+                    FROM dbo.ProductPriceMonitor
+                    WHERE ISNULL(Approved,0)=1
+                      AND PriceMonitorID IN ($idMarks)";
                 $statement = $pricing->prepare($latestSql);
                 $statement->execute($idBatch);
                 $selectedRows = array_merge($selectedRows, $statement->fetchAll(\PDO::FETCH_ASSOC));
@@ -188,7 +178,7 @@ final class RahkaranRegistrationController
                            m.payagrementperc,m.BasedOnPriceMonitorID,m.CreatedDate,m.Approved,
                            ROW_NUMBER() OVER (
                                PARTITION BY m.ProductCode,m.PaymentAgreementID
-                               ORDER BY m.CreatedDate DESC,m.PriceMonitorID DESC
+                               ORDER BY m.InquiryDate DESC,m.PriceMonitorID DESC
                            ) AS agreement_row_number,
                            CASE WHEN EXISTS (
                                SELECT 1 FROM dbo.SupplierCO c
