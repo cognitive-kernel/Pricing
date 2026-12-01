@@ -33,12 +33,21 @@ final class RahkaranRegistrationController
                                WHERE LTRIM(RTRIM(CONVERT(nvarchar(255),c.listname)))=LTRIM(RTRIM(m.Source))
                            ) THEN 1 ELSE 0 END AS IsCompanySource
                     FROM dbo.ProductPriceMonitor m
+                ),
+                latest_approved_rows AS (
+                    SELECT *
+                    FROM ranked_prices
+                    WHERE agreement_row_number=1 AND ISNULL(Approved,0)=1
                 )
                 SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.Source,m.Price,m.UnitID,
                        m.PaymentAgreementID,m.discountperc,m.grossprice,m.opration,m.netamount,
                        m.payagrementperc,m.BasedOnPriceMonitorID,m.CreatedDate,m.IsCompanySource
-                FROM ranked_prices m
-                WHERE m.agreement_row_number=1 AND ISNULL(m.Approved,0)=1";
+                FROM latest_approved_rows m
+                WHERE NOT EXISTS (
+                    SELECT 1
+                    FROM latest_approved_rows child
+                    WHERE child.BasedOnPriceMonitorID=m.PriceMonitorID
+                )";
         $params = [];
         if ($q !== '') {
             $sql .= " AND (CONVERT(varchar(100),m.ProductCode) LIKE :code OR m.Source LIKE :source)";
