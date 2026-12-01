@@ -1,50 +1,76 @@
 <?php use App\Core\Security; ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
-    <div><h4 class="mb-1">ثبت در راهکاران</h4><div class="text-muted small">پیش‌نمایش موارد تأییدشده؛ در این نسخه هیچ داده‌ای در راهکاران ثبت نمی‌شود.</div></div>
-    <span class="badge text-bg-info">فقط پیش‌نمایش</span>
+    <div>
+        <h4 class="mb-1">ثبت در راهکاران</h4>
+        <div class="text-muted small">پیش‌نمایش آخرین ردیف تأییدشده هر کالا و توافق پرداخت؛ فعلاً فقط خواندنی.</div>
+    </div>
+    <?php if ($connectionStatus): ?>
+        <span class="badge text-bg-success">اتصال آزمایشی برقرار</span>
+    <?php else: ?>
+        <span class="badge text-bg-danger">اتصال آزمایشی برقرار نیست</span>
+    <?php endif; ?>
 </div>
+
+<?php if ($connectionStatus): ?>
+    <div class="alert alert-success py-2">
+        مقصد تأییدشده:
+        <strong><?= Security::e($connectionStatus['server']) ?></strong>
+        /
+        <strong><?= Security::e($connectionStatus['database']) ?></strong>
+    </div>
+<?php endif; ?>
+
+<?php if ($connectionError): ?>
+    <div class="alert alert-danger">
+        <strong>خطا در اتصال یا خواندن دیتابیس آزمایشی:</strong>
+        <?= Security::e($connectionError) ?>
+    </div>
+<?php endif; ?>
+
 <form method="get" action="/pricing/public/rahkaran/registration" class="row g-2 mb-3">
-    <div class="col-md-5"><input class="form-control" type="search" name="q" value="<?= Security::e($q) ?>" placeholder="جستجو بر اساس کد کالا یا نام هدر"></div>
+    <div class="col-md-5">
+        <input class="form-control" type="search" name="q" value="<?= Security::e($q) ?>" placeholder="جستجو بر اساس کد کالا یا منبع">
+    </div>
     <div class="col-auto"><button class="btn btn-secondary" type="submit">جستجو</button></div>
-    <div class="col-auto d-flex align-items-center text-muted">تعداد هدرها: <?= number_format(count($headers)) ?></div>
+    <div class="col-auto d-flex align-items-center text-muted">تعداد کالاها: <?= number_format(count($items)) ?></div>
 </form>
-<?php if (!$headers): ?>
-    <div class="alert alert-info">مورد تأییدشده‌ای برای نمایش وجود ندارد.</div>
-<?php else: ?>
-    <div class="accordion" id="rahkaran-preview">
-    <?php foreach ($headers as $i => $header): ?>
-        <div class="accordion-item mb-2 border rounded">
-            <h2 class="accordion-header" id="rh-head-<?= $i ?>">
-                <button class="accordion-button <?= $i ? 'collapsed' : '' ?>" type="button" data-bs-toggle="collapse" data-bs-target="#rh-body-<?= $i ?>">
-                    <span class="badge text-bg-<?= $header['type']==='queue'?'success':($header['type']==='bulk'?'primary':'secondary') ?> me-2"><?= Security::e($header['type_title']) ?></span>
-                    <strong><?= Security::e($header['title']) ?></strong>
-                    <span class="small text-muted ms-3"><?= number_format($header['product_count']) ?> کالا · <?= number_format($header['record_count']) ?> ردیف تأییدشده</span>
-                </button>
-            </h2>
-            <div id="rh-body-<?= $i ?>" class="accordion-collapse collapse <?= $i===0?'show':'' ?>" data-bs-parent="#rahkaran-preview">
-                <div class="accordion-body">
-                    <div class="table-responsive">
-                        <table class="table table-sm table-striped align-middle">
-                            <thead><tr><th>کد کالا</th><th>نام کالا</th><th>تاریخ</th><th>واحد</th><th>توافق پرداخت</th><th>قیمت</th><th>قیمت نهایی</th><th>شناسه رصد</th></tr></thead>
-                            <tbody>
-                            <?php foreach ($header['products'] as $product): foreach ($product['rows'] as $row): ?>
-                                <tr>
-                                    <td><?= Security::e($product['code']) ?></td>
-                                    <td><?= Security::e($product['name']) ?></td>
-                                    <td><?= Security::e($product['date']) ?></td>
-                                    <td><?= Security::e($product['unit']) ?></td>
-                                    <td><?= Security::e($row['agreement']) ?></td>
-                                    <td><?= number_format($row['price'], 2) ?></td>
-                                    <td><?= number_format($row['net'] > 0 ? $row['net'] : ($row['gross'] > 0 ? $row['gross'] : $row['price']), 2) ?></td>
-                                    <td><?= (int)$row['id'] ?></td>
-                                </tr>
-                            <?php endforeach; endforeach; ?>
-                            </tbody>
-                        </table>
-                    </div>
-                </div>
-            </div>
-        </div>
-    <?php endforeach; ?>
+
+<?php if (!$connectionError && !$items): ?>
+    <div class="alert alert-info">مورد تأییدشده و ثبت‌نشده‌ای برای نمایش وجود ندارد.</div>
+<?php elseif ($items): ?>
+    <div class="table-responsive">
+        <table class="table table-sm table-striped table-hover align-middle">
+            <thead>
+                <tr>
+                    <th>نوع</th>
+                    <th>کد کالا</th>
+                    <th>نام کالا</th>
+                    <th>تاریخ استعلام</th>
+                    <th>واحد راهکاران</th>
+                    <th>توافق‌های پرداخت و قیمت نهایی</th>
+                    <th>شناسه‌های رصد</th>
+                </tr>
+            </thead>
+            <tbody>
+            <?php foreach ($items as $item): ?>
+                <tr>
+                    <td><span class="badge text-bg-<?= $item['type'] === 'queue' ? 'success' : ($item['type'] === 'bulk' ? 'primary' : 'secondary') ?>"><?= Security::e($item['type_title']) ?></span></td>
+                    <td><?= Security::e($item['code']) ?></td>
+                    <td><?= Security::e($item['name'] ?: 'نام کالا در دیتابیس آزمایشی پیدا نشد') ?></td>
+                    <td class="text-nowrap"><?= Security::e($item['date_jalali']) ?></td>
+                    <td><?= Security::e($item['unit']) ?></td>
+                    <td>
+                        <?php foreach ($item['rows'] as $row): ?>
+                            <div class="small">
+                                <?= Security::e($row['agreement']) ?>:
+                                <strong><?= number_format($row['net'], 2) ?></strong>
+                            </div>
+                        <?php endforeach; ?>
+                    </td>
+                    <td class="small"><?= Security::e(implode('، ', array_column($item['rows'], 'id'))) ?></td>
+                </tr>
+            <?php endforeach; ?>
+            </tbody>
+        </table>
     </div>
 <?php endif; ?>
