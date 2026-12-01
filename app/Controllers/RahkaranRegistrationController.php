@@ -1,14 +1,14 @@
 <?php
 declare(strict_types=1);
 
-namespace App\\Controllers;
+namespace App\Controllers;
 
-use App\\Core\\Auth;
-use App\\Core\\Database;
-use App\\Core\\Security;
-use App\\Core\\View;
-use App\\Services\\PermissionService;
-use App\\Services\\RahkaranPriceService;
+use App\Core\Auth;
+use App\Core\Database;
+use App\Core\Security;
+use App\Core\View;
+use App\Services\PermissionService;
+use App\Services\RahkaranPriceService;
 use PDO;
 
 final class RahkaranRegistrationController
@@ -65,7 +65,7 @@ final class RahkaranRegistrationController
                         $unitNames[(int)($productRow['Announcement_unit_id'] ?? 0)] = (string)($productRow['Announcement_unit'] ?? '');
                     }
                 }
-            } catch (\\Throwable $e) {
+            } catch (\Throwable $e) {
                 error_log('Rahkaran registration preview enrichment failed: '.$e->getMessage());
             }
         }
