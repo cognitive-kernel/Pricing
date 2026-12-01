@@ -284,11 +284,15 @@ final class RahkaranRegistrationService
             throw new RuntimeException('نگاشت CreationDate در اسکریپت V6 قابل اعمال نیست؛ ثبت متوقف شد.');
         }
 
-        $lockStatement = "IF @LockResult<0 THROW 52022,'Test coordination lock failed.',1;";
-        $duplicateGuard = $lockStatement . "
+        $reservationLockQuery = "SELECT @MaxOrdinaryReserved = MAX(ReservedSerial),
+           @ReservationsBefore = COUNT_BIG(*)
+    FROM SYS3.NumberingRangeReservation WITH (TABLOCKX,HOLDLOCK)
+    WHERE NumberingMethodRangeRef=@NumberingRangeID AND DomainKey=@DomainKey
+      AND ReservedSerial >= 1 AND ReservedSerial < @KnownTestMarker;";
+        $duplicateGuard = $reservationLockQuery . "
     IF EXISTS (
         SELECT 1
-        FROM SLS3.PriceList AS pl WITH (UPDLOCK,HOLDLOCK)
+        FROM SLS3.PriceList AS pl
         INNER JOIN SLS3.PriceListItem AS pli ON pli.PriceListRef=pl.PriceListID
         INNER JOIN SLS3.Product AS p ON p.ProductID=pli.ProductRef
         INNER JOIN @Items AS src ON src.ProductCode=p.Number
@@ -296,7 +300,7 @@ final class RahkaranRegistrationService
           AND pl.CreationDate<DATEADD(MINUTE,1,@StartDate)
     )
         THROW 52053,'Product and InquiryDate minute already registered.',1;";
-        $sql = str_replace($lockStatement, $duplicateGuard, $sql, $guardCount);
+        $sql = str_replace($reservationLockQuery, $duplicateGuard, $sql, $guardCount);
         if ($guardCount !== 1) {
             throw new RuntimeException('محافظ ثبت تکراری در V6 اضافه نشد؛ ثبت متوقف شد.');
         }
