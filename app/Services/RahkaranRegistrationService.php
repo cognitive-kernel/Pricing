@@ -31,9 +31,9 @@ final class RahkaranRegistrationService
             : [];
 
         $uid = trim((string) (
-            $registrationCredentials['uid']
-            ?? $sharedCredentials['uid']
-            ?? env('RAHKARAN_UID', '')
+            ($registrationCredentials['uid'] ?? '') !== ''
+                ? $registrationCredentials['uid']
+                : ($sharedCredentials['uid'] ?? env('RAHKARAN_UID', ''))
         ));
         $pwd = (string) (
             ($registrationCredentials['pwd'] ?? '') !== ''
