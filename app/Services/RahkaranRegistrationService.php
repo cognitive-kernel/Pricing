@@ -220,19 +220,20 @@ final class RahkaranRegistrationService
             $code = trim((string) ($pair['code'] ?? ''));
             $date = self::dateTimeString($pair['date'] ?? '');
             $agreementId = (int) ($pair['agreement_id'] ?? 0);
-            if ($code === '' || strlen($date) < 16 || $agreementId <= 0) {
+            if ($code === '' || strlen($date) < 10 || $agreementId <= 0) {
                 continue;
             }
 
-            $start = DateTimeImmutable::createFromFormat('Y-m-d H:i', substr($date, 0, 16));
+            $day = substr($date, 0, 10);
+            $start = DateTimeImmutable::createFromFormat('!Y-m-d', $day);
             if (!$start) {
                 continue;
             }
 
             $conditions[] = '(p.Number = ? AND pl.CreationDate >= ? AND pl.CreationDate < ? AND rr.PaymentAgreementRef = ?)';
             $params[] = $code;
-            $params[] = $start->format('Y-m-d H:i:s');
-            $params[] = $start->modify('+1 minute')->format('Y-m-d H:i:s');
+            $params[] = $start->format('Y-m-d 00:00:00');
+            $params[] = $start->modify('+1 day')->format('Y-m-d 00:00:00');
             $params[] = $agreementId;
         }
 
@@ -241,7 +242,7 @@ final class RahkaranRegistrationService
         }
 
         $sql = 'SELECT DISTINCT p.Number AS ProductCode,
-                       CONVERT(varchar(16), pl.CreationDate, 120) AS CreationMinute,
+                       CONVERT(varchar(10), pl.CreationDate, 120) AS CreationDay,
                        rr.PaymentAgreementRef
                 FROM SLS3.PriceList AS pl
                 INNER JOIN SLS3.PriceListItem AS pli ON pli.PriceListRef = pl.PriceListID
@@ -255,7 +256,7 @@ final class RahkaranRegistrationService
         $registered = [];
         foreach ($statement->fetchAll() as $row) {
             $key = trim((string) $row['ProductCode']) . '|'
-                . trim((string) $row['CreationMinute']) . '|'
+                . trim((string) $row['CreationDay']) . '|'
                 . (int) $row['PaymentAgreementRef'];
             $registered[$key] = true;
         }
@@ -374,8 +375,8 @@ final class RahkaranRegistrationService
         INNER JOIN SLS3.PriceListResultRow AS rr ON rr.PriceListRef=pl.PriceListID
         INNER JOIN @Items AS src ON src.ProductCode=p.Number
         INNER JOIN @Agreements AS requested ON requested.PaymentAgreementRef=rr.PaymentAgreementRef
-        WHERE pl.CreationDate>=@StartDate
-          AND pl.CreationDate<DATEADD(MINUTE,1,@StartDate)
+        WHERE pl.CreationDate>=CONVERT(date,@StartDate)
+          AND pl.CreationDate<DATEADD(DAY,1,CONVERT(date,@StartDate))
     )
         THROW 52053,'Product, InquiryDate minute and PaymentAgreement already registered.',1;";
         $sql = str_replace($reservationLockQuery, $duplicateGuard, $sql, $guardCount);
