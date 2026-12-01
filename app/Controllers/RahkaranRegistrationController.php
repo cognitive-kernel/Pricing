@@ -45,8 +45,7 @@ final class RahkaranRegistrationController
         $registeredCount = 0;
 
         try {
-            // Load only the latest approved records explicitly selected by the user.
-            // Selection is never expanded to other products or unselected agreements.
+            // Validate that every explicitly selected row is still the latest approved agreement.
             $selectedRows = [];
             foreach (array_chunk($selectedIds, 1500) as $idBatch) {
                 $idMarks = implode(',', array_fill(0, count($idBatch), '?'));
@@ -65,16 +64,43 @@ final class RahkaranRegistrationController
                   AND PriceMonitorID IN ($idMarks)";
                 $statement = $pricing->prepare($latestSql);
                 $statement->execute($idBatch);
-                $selectedRows = array_merge($selectedRows, $statement->fetchAll(\PDO::FETCH_ASSOC));
+                $selectedRows = array_merge($selectedRows, $statement->fetchAll(\\PDO::FETCH_ASSOC));
             }
 
             $foundIds = array_map(static fn(array $row): int => (int)$row['PriceMonitorID'], $selectedRows);
             sort($foundIds);
             if ($foundIds !== $selectedIds) {
-                throw new \RuntimeException('بعض ردیف‌های انتخاب‌شده دیگر آخرین توافق تأییدشده نیستند؛ صفحه را تازه‌سازی و دوباره انتخاب کنید.');
+                throw new \\RuntimeException('بعض ردیف‌های انتخاب‌شده دیگر آخرین توافق تأییدشده نیستند؛ صفحه را تازه‌سازی و دوباره انتخاب کنید.');
             }
 
-            // Check registration only for selected agreements, in safe SQL parameter batches.
+            // Selecting a product means examining ALL its latest approved payment agreements.
+            // This deliberately ignores the page search filter and individual agreement checkbox IDs.
+            $selectedCodes = array_values(array_unique(array_filter(array_map(
+                static fn(array $row): string => trim((string)$row['ProductCode']),
+                $selectedRows
+            ))));
+            $selectedRows = [];
+            foreach (array_chunk($selectedCodes, 1000) as $codeBatch) {
+                $codeMarks = implode(',', array_fill(0, count($codeBatch), '?'));
+                $latestProductSql = "WITH ranked_prices AS (
+                    SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.PaymentAgreementID,
+                           m.netamount,m.Approved,
+                           ROW_NUMBER() OVER (
+                               PARTITION BY m.ProductCode,m.PaymentAgreementID
+                               ORDER BY m.InquiryDate DESC,m.PriceMonitorID DESC
+                           ) AS agreement_row_number
+                    FROM dbo.ProductPriceMonitor AS m
+                    WHERE m.ProductCode IN ($codeMarks)
+                )
+                SELECT PriceMonitorID,ProductCode,InquiryDate,PaymentAgreementID,netamount
+                FROM ranked_prices
+                WHERE agreement_row_number=1 AND ISNULL(Approved,0)=1";
+                $statement = $pricing->prepare($latestProductSql);
+                $statement->execute($codeBatch);
+                $selectedRows = array_merge($selectedRows, $statement->fetchAll(\\PDO::FETCH_ASSOC));
+            }
+
+            // Duplicate checks and grouping cover every discovered agreement for selected products.
             $pairs = [];
             foreach ($selectedRows as $row) {
                 $code = trim((string)($row['ProductCode'] ?? ''));
@@ -101,7 +127,7 @@ final class RahkaranRegistrationController
                 $day = substr($date, 0, 10);
                 $minute = substr($date, 0, 16);
                 $agreementId = (int)$row['PaymentAgreementID'];
-                $registeredKey = $code . '|' . $minute . '|' . $agreementId;
+                $registeredKey = $code . '|' . $day . '|' . $agreementId;
                 if (isset($registeredKeys[$registeredKey])) {
                     continue;
                 }
@@ -264,7 +290,7 @@ final class RahkaranRegistrationController
                 $day = substr($date, 0, 10);
                 $minute = substr($date, 0, 16);
                 $agreementId = (int) ($row['PaymentAgreementID'] ?? 0);
-                $key = $code . '|' . $minute . '|' . $agreementId;
+                $key = $code . '|' . $day . '|' . $agreementId;
                 if (isset($registeredKeys[$key])) {
                     continue;
                 }
