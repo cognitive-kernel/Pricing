@@ -73,7 +73,7 @@ $registrationError = (string)($_GET['registration_error'] ?? '');
         ۱۷ فیلد PriceList، ۳۱ فیلد PriceListItem و ۲۵ فیلد PriceListResultRow نیز مستقل نمایش داده می‌شوند.
         مقادیر تولیدی/ثابت‌نشده تا زمان اتصال به نگاشت دقیق INSERT با «—» مشخص‌اند و به‌صورت حدسی پر نمی‌شوند.
     </div>
-    <?php if ($connectionStatus): ?>
+    <?php if ($connectionStatus && $canRegister): ?>
     <form method="post" action="/pricing/public/rahkaran/registration/register">
         <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
     <?php endif; ?>
@@ -167,7 +167,7 @@ $registrationError = (string)($_GET['registration_error'] ?? '');
             </tbody>
         </table>
     </div>
-    <?php if ($connectionStatus): ?>
+    <?php if ($connectionStatus && $canRegister): ?>
         <div class="d-flex justify-content-end mt-3">
             <button type="submit" class="btn btn-primary">ثبت گروه‌های انتخاب‌شده در دیتابیس تست راهکاران</button>
         </div>
