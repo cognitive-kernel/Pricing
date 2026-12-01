@@ -97,13 +97,11 @@ final class RahkaranRegistrationController
             $source = trim((string)$row['Source']);
             $code = trim((string)$row['ProductCode']);
             $date = (string)$row['InquiryDate'];
-            if ($type === 'list') {
-                $headerKey = 'list|'.$code.'|'.$date;
-                $title = $productNames[$code] ?? ('کالای '.$code);
-            } else {
-                $headerKey = $type.'|'.$source;
-                $title = $source;
-            }
+            $agreementId = (int)($row['PaymentAgreementID'] ?? 0);
+            $productTitle = trim($productNames[$code] ?? '') ?: ('کالای '.$code);
+            $agreementTitle = trim($agreementTitles[$agreementId] ?? (string)$agreementId);
+            $headerKey = $code.'|'.$date.'|'.$agreementId;
+            $title = trim($productTitle.' '.$agreementTitle);
             if (!isset($headers[$headerKey])) {
                 $headers[$headerKey] = [
                     'type'=>$type,
@@ -124,7 +122,6 @@ final class RahkaranRegistrationController
                     'rows'=>[],
                 ];
             }
-            $agreementId = (int)($row['PaymentAgreementID'] ?? 0);
             $headers[$headerKey]['products'][$productKey]['rows'][] = [
                 'id'=>(int)$row['PriceMonitorID'],
                 'price'=>(float)$row['Price'],
