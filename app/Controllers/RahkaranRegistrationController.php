@@ -5,11 +5,10 @@ namespace App\Controllers;
 
 use App\Core\Auth;
 use App\Core\Database;
-use App\Core\Security;
 use App\Core\View;
 use App\Services\PermissionService;
-use App\Services\RahkaranPriceService;
-use PDO;
+use App\Services\RahkaranRegistrationService;
+use App\Support\Jalali;
 
 final class RahkaranRegistrationController
 {
@@ -18,7 +17,7 @@ final class RahkaranRegistrationController
         Auth::requireLogin();
         PermissionService::require(Auth::userId(), 'prices.approvals.view');
 
-        $q = trim((string)($_GET['q'] ?? ''));
+        $q = trim((string) ($_GET['q'] ?? ''));
         $pdo = Database::connection();
         $sql = "WITH ranked_prices AS (
                     SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.Source,m.Price,m.UnitID,
@@ -50,98 +49,113 @@ final class RahkaranRegistrationController
                 FROM latest_approved_rows m";
         $params = [];
         if ($q !== '') {
-            $sql .= " AND (CONVERT(varchar(100),m.ProductCode) LIKE :code OR m.Source LIKE :source)";
-            $params['code'] = '%'.$q.'%';
-            $params['source'] = '%'.$q.'%';
+            $sql .= " WHERE (CONVERT(varchar(100),m.ProductCode) LIKE :code OR m.Source LIKE :source)";
+            $params['code'] = '%' . $q . '%';
+            $params['source'] = '%' . $q . '%';
         }
         $sql .= ' ORDER BY m.Source,m.ProductCode,m.InquiryDate,m.PaymentAgreementID,m.PriceMonitorID';
+
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
-        $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
-        $codes = array_values(array_unique(array_filter(array_map(
-            static fn(array $r): string => trim((string)$r['ProductCode']),
-            $rows
-        ))));
-        $agreementIds = array_values(array_unique(array_filter(array_map(
-            static fn(array $r): int => (int)($r['PaymentAgreementID'] ?? 0),
-            $rows
-        ))));
+        $items = [];
+        $connectionStatus = null;
+        $connectionError = null;
 
-        $productNames = [];
-        $agreementTitles = [];
-        $unitNames = [];
-        if ($codes || $agreementIds) {
-            try {
-                $rahkaran = RahkaranPriceService::instance();
-                if ($agreementIds) {
-                    $agreementTitles = $rahkaran->paymentAgreementTitlesByIds($agreementIds);
+        try {
+            $rahkaran = RahkaranRegistrationService::instance();
+            $connectionStatus = $rahkaran->connectionStatus();
+
+            $codes = array_values(array_unique(array_filter(array_map(
+                static fn(array $row): string => trim((string) $row['ProductCode']),
+                $rows
+            ))));
+            $agreementIds = array_values(array_unique(array_filter(array_map(
+                static fn(array $row): int => (int) ($row['PaymentAgreementID'] ?? 0),
+                $rows
+            ))));
+
+            $products = $rahkaran->productDetailsByCodes($codes);
+            $agreementTitles = $rahkaran->paymentAgreementTitlesByIds($agreementIds);
+
+            $pairs = [];
+            foreach ($rows as $row) {
+                $code = trim((string) ($row['ProductCode'] ?? ''));
+                $date = RahkaranRegistrationService::dateTimeString($row['InquiryDate'] ?? '');
+                if ($code !== '' && $date !== '') {
+                    $pairs[] = ['code' => $code, 'date' => $date];
                 }
-                if ($codes) {
-                    $productRows = $rahkaran->productDetailsByCodes($codes);
-                    foreach ($productRows as $code => $productRow) {
-                        $productNames[trim((string)$code)] = (string)($productRow['Name'] ?? '');
-                        $unitNames[(int)($productRow['Announcement_unit_id'] ?? 0)] = (string)($productRow['Announcement_unit'] ?? '');
-                    }
-                }
-            } catch (\Throwable $e) {
-                error_log('Rahkaran registration preview enrichment failed: '.$e->getMessage());
             }
-        }
+            $registeredKeys = $rahkaran->registeredProductDateKeys($pairs);
 
-        $headers = [];
-        foreach ($rows as $row) {
-            $isQueue = (int)($row['IsQueue'] ?? 0) === 1;
-            $isBulk = !$isQueue && (int)$row['IsCompanySource'] === 1;
-            $type = $isQueue ? 'queue' : ($isBulk ? 'bulk' : 'list');
-            $source = trim((string)$row['Source']);
-            $code = trim((string)$row['ProductCode']);
-            $date = (string)$row['InquiryDate'];
-            $agreementId = (int)($row['PaymentAgreementID'] ?? 0);
-            $productTitle = trim($productNames[$code] ?? '') ?: ('کالای '.$code);
-            $agreementTitle = trim($agreementTitles[$agreementId] ?? (string)$agreementId);
-            $headerKey = $code.'|'.$date.'|'.$agreementId;
-            $title = trim($productTitle.' '.$agreementTitle);
-            if (!isset($headers[$headerKey])) {
-                $headers[$headerKey] = [
-                    'type'=>$type,
-                    'type_title'=>$type === 'queue' ? 'Queue' : ($type === 'bulk' ? 'Bulk' : 'List'),
-                    'title'=>$title,
-                    'source'=>$source,
-                    'products'=>[],
-                    'record_count'=>0,
+            foreach ($rows as $row) {
+                $code = trim((string) ($row['ProductCode'] ?? ''));
+                $date = RahkaranRegistrationService::dateTimeString($row['InquiryDate'] ?? '');
+                if ($code === '' || $date === '') {
+                    continue;
+                }
+
+                $minute = substr($date, 0, 16);
+                $key = $code . '|' . $minute;
+                if (isset($registeredKeys[$key])) {
+                    continue;
+                }
+
+                $agreementId = (int) ($row['PaymentAgreementID'] ?? 0);
+                $product = $products[$code] ?? [];
+                $isQueue = (int) ($row['IsQueue'] ?? 0) === 1;
+                $isBulk = !$isQueue && (int) ($row['IsCompanySource'] ?? 0) === 1;
+
+                $dateJalali = Jalali::fromGregorian(substr($date, 0, 10));
+                $time = strlen($date) >= 16 ? substr($date, 11, 5) : '';
+                if ($time !== '') {
+                    $dateJalali .= ' ' . $time;
+                }
+
+                if (!isset($items[$key])) {
+                    $items[$key] = [
+                        'key' => $key,
+                        'type' => $isQueue ? 'queue' : ($isBulk ? 'bulk' : 'list'),
+                        'type_title' => $isQueue ? 'Queue' : ($isBulk ? 'Bulk' : 'List'),
+                        'code' => $code,
+                        'name' => (string) ($product['Name'] ?? ''),
+                        'date' => $date,
+                        'date_jalali' => $dateJalali,
+                        'unit' => (string) ($product['UnitName'] ?? ''),
+                        'product_unit_ref' => (int) ($product['ProductUnitRef'] ?? 0),
+                        'rows' => [],
+                    ];
+                }
+
+                $items[$key]['rows'][] = [
+                    'id' => (int) ($row['PriceMonitorID'] ?? 0),
+                    'agreement_id' => $agreementId,
+                    'agreement' => (string) ($agreementTitles[$agreementId] ?? (string) $agreementId),
+                    'price' => (float) ($row['Price'] ?? 0),
+                    'net' => (float) ($row['netamount'] ?? 0),
+                    'discount' => (float) ($row['discountperc'] ?? 0),
+                    'agreement_percent' => (float) ($row['payagrementperc'] ?? 0),
                 ];
             }
-            $productKey = $code.'|'.$date;
-            if (!isset($headers[$headerKey]['products'][$productKey])) {
-                $headers[$headerKey]['products'][$productKey] = [
-                    'code'=>$code,
-                    'name'=>$productNames[$code] ?? '',
-                    'date'=>$date,
-                    'unit'=>$unitNames[(int)($row['UnitID'] ?? 0)] ?? '',
-                    'rows'=>[],
-                ];
-            }
-            $headers[$headerKey]['products'][$productKey]['rows'][] = [
-                'id'=>(int)$row['PriceMonitorID'],
-                'price'=>(float)$row['Price'],
-                'gross'=>(float)($row['grossprice'] ?? 0),
-                'net'=>(float)($row['netamount'] ?? 0),
-                'agreement_id'=>$agreementId,
-                'agreement'=>$agreementTitles[$agreementId] ?? (string)$agreementId,
-                'discount'=>(float)($row['discountperc'] ?? 0),
-                'agreement_percent'=>(float)($row['payagrementperc'] ?? 0),
-            ];
-            $headers[$headerKey]['record_count']++;
+        } catch (\Throwable $e) {
+            error_log('Rahkaran TEST preview failed: ' . $e->getMessage());
+            $connectionError = $e->getMessage();
+            $items = [];
         }
 
-        foreach ($headers as &$header) {
-            $header['products'] = array_values($header['products']);
-            $header['product_count'] = count($header['products']);
+        foreach ($items as &$item) {
+            usort($item['rows'], static fn(array $a, array $b): int => $a['agreement_id'] <=> $b['agreement_id']);
+            $item['record_count'] = count($item['rows']);
         }
-        unset($header);
+        unset($item);
 
-        $headers = array_values($headers);
-        View::render('rahkaran/registration', compact('headers','q'));
+        $items = array_values($items);
+        View::render('rahkaran/registration', compact(
+            'items',
+            'q',
+            'connectionStatus',
+            'connectionError'
+        ));
     }
 }
