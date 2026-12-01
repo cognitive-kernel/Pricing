@@ -57,10 +57,11 @@ final class RahkaranRegistrationController
                                ORDER BY m.CreatedDate DESC,m.PriceMonitorID DESC
                            ) AS agreement_row_number
                     FROM dbo.ProductPriceMonitor AS m
+                    WHERE ISNULL(m.Approved,0)=1
                 )
                 SELECT PriceMonitorID,ProductCode,InquiryDate,PaymentAgreementID,netamount
                 FROM ranked_prices
-                WHERE agreement_row_number=1 AND ISNULL(Approved,0)=1
+                WHERE agreement_row_number=1
                   AND PriceMonitorID IN ($idMarks)";
                 $statement = $pricing->prepare($latestSql);
                 $statement->execute($idBatch);
@@ -194,11 +195,12 @@ final class RahkaranRegistrationController
                                WHERE LTRIM(RTRIM(CONVERT(nvarchar(255),c.listname)))=LTRIM(RTRIM(m.Source))
                            ) THEN 1 ELSE 0 END AS IsCompanySource
                     FROM dbo.ProductPriceMonitor m
+                    WHERE ISNULL(m.Approved,0)=1
                 ),
                 latest_approved_rows AS (
                     SELECT *
                     FROM ranked_prices
-                    WHERE agreement_row_number=1 AND ISNULL(Approved,0)=1
+                    WHERE agreement_row_number=1
                 )
                 SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.Source,m.Price,m.UnitID,
                        m.PaymentAgreementID,m.discountperc,m.grossprice,m.opration,m.netamount,
