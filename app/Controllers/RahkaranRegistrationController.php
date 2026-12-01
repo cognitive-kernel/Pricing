@@ -312,11 +312,13 @@ final class RahkaranRegistrationController
         unset($item);
 
         $items = array_values($items);
+        $canRegister = PermissionService::allows(Auth::userId(), 'rahkaran.registration.create');
         View::render('rahkaran/registration', compact(
             'items',
             'q',
             'connectionStatus',
-            'connectionError'
+            'connectionError',
+            'canRegister'
         ));
     }
 }
