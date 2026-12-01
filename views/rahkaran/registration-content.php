@@ -24,8 +24,11 @@ $priceListResultFields = [
 $insertFields = array_merge($priceListFields, $priceListItemFields, $priceListResultFields);
 $maxAgreements = 0;
 foreach ($items as $group) $maxAgreements = max($maxAgreements, count($group['rows']));
-$generatedFields = ['PriceListID','Number','PriceListItemID','PriceListRef','PriceListResultRowID'];
+$registeredCount = max(0, (int)($_GET['registered'] ?? 0));
+$registrationError = (string)($_GET['registration_error'] ?? '');
 ?>
+<?php if ($registeredCount > 0): ?><div class="alert alert-success">تعداد گروه‌های ثبت‌شده: <?= number_format($registeredCount) ?></div><?php endif; ?>
+<?php if ($registrationError !== ''): ?><div class="alert alert-danger"><?= $registrationError === 'no_selection' ? 'ابتدا حداقل یک گروه را انتخاب کنید.' : ($registrationError === 'partial_failure' ? 'بعضی گروه‌ها ثبت شدند و ادامه عملیات با خطا متوقف شد.' : 'ثبت انجام نشد؛ داده‌ها یا شرایط ثبت را بررسی کنید.') ?></div><?php endif; ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
         <h4 class="mb-1">ثبت در راهکاران</h4>
@@ -70,18 +73,22 @@ $generatedFields = ['PriceListID','Number','PriceListItemID','PriceListRef','Pri
         ۱۷ فیلد PriceList، ۳۱ فیلد PriceListItem و ۲۵ فیلد PriceListResultRow نیز مستقل نمایش داده می‌شوند.
         مقادیر تولیدی/ثابت‌نشده تا زمان اتصال به نگاشت دقیق INSERT با «—» مشخص‌اند و به‌صورت حدسی پر نمی‌شوند.
     </div>
+    <?php if ($connectionStatus): ?>
+    <form method="post" action="/pricing/public/rahkaran/registration/register">
+        <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
+    <?php endif; ?>
     <div class="table-responsive" style="max-height:75vh; overflow:auto;">
         <table class="table table-sm table-striped table-hover align-middle text-nowrap">
             <thead class="table-light">
                 <tr>
-                    <th colspan="7">اطلاعات فعلی Pricing (بدون حذف ستون‌های قبلی)</th>
+                    <th colspan="8">اطلاعات فعلی Pricing (بدون حذف ستون‌های قبلی)</th>
                     <?php if ($maxAgreements): ?><th colspan="<?= $maxAgreements * 2 ?>">توافق‌های پرداخت — هر توافق و مبلغ در ستون مستقل</th><?php endif; ?>
                     <th colspan="<?= count($priceListFields) ?>">SLS3.PriceList — ۱۷ فیلد INSERT</th>
                     <th colspan="<?= count($priceListItemFields) ?>">SLS3.PriceListItem — ۳۱ فیلد INSERT</th>
                     <th colspan="<?= count($priceListResultFields) * $maxAgreements ?>">SLS3.PriceListResultRow — ۲۵ فیلد مستقل برای هر توافق پرداخت</th>
                 </tr>
                 <tr>
-                    <th>نوع</th><th>کد کالا</th><th>نام کالا</th><th>تاریخ استعلام</th><th>واحد راهکاران</th><th>شناسه‌های رصد</th><th>تعداد توافق</th>
+                    <th>انتخاب</th><th>نوع</th><th>کد کالا</th><th>نام کالا</th><th>تاریخ استعلام</th><th>واحد راهکاران</th><th>شناسه‌های رصد</th><th>تعداد توافق</th>
                     <?php for ($i=0; $i<$maxAgreements; $i++): ?>
                         <th>توافق پرداخت <?= $i+1 ?></th><th>قیمت نهایی <?= $i+1 ?></th>
                     <?php endfor; ?>
@@ -93,6 +100,7 @@ $generatedFields = ['PriceListID','Number','PriceListItemID','PriceListRef','Pri
             <tbody>
             <?php foreach ($items as $item): ?>
                 <tr>
+                    <td><input class="form-check-input" type="checkbox" name="group_keys[]" value="<?= Security::e(implode(',', array_column($item['rows'], 'id'))) ?>" aria-label="انتخاب گروه <?= Security::e($item['code']) ?>"></td>
                     <td><span class="badge text-bg-<?= $item['type'] === 'queue' ? 'success' : ($item['type'] === 'bulk' ? 'primary' : 'secondary') ?>"><?= Security::e($item['type_title']) ?></span></td>
                     <td><?= Security::e($item['code']) ?></td>
                     <td><?= Security::e($item['name'] ?: 'نام کالا در دیتابیس آزمایشی پیدا نشد') ?></td>
@@ -159,4 +167,10 @@ $generatedFields = ['PriceListID','Number','PriceListItemID','PriceListRef','Pri
             </tbody>
         </table>
     </div>
+    <?php if ($connectionStatus): ?>
+        <div class="d-flex justify-content-end mt-3">
+            <button type="submit" class="btn btn-primary">ثبت گروه‌های انتخاب‌شده در دیتابیس تست راهکاران</button>
+        </div>
+    </form>
+    <?php endif; ?>
 <?php endif; ?>
