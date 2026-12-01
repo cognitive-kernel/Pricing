@@ -105,16 +105,40 @@ $generatedFields = ['PriceListID','Number','PriceListItemID','PriceListRef','Pri
                         <td><?= $agreementRow ? number_format((float)$agreementRow['net'], 2) : '—' ?></td>
                     <?php endfor; ?>
                     <?php foreach ($priceListFields as $field): ?>
-                        <td><?= in_array($field, $generatedFields, true) ? 'هنگام ثبت' : '—' ?></td>
+                        <td><?php
+                            $value = match ($field) {
+                                'PriceListID','Number' => 'هنگام ثبت — الگوریتم V6 تست',
+                                'ConfirmationDate','EndDate','FeeMapperPolicyRef','FeePolicyRef' => 'NULL',
+                                'CreationDate','LastModificationDate' => 'GETDATE()',
+                                'Creator','LastModifier' => '231',
+                                'CurrencyRef' => '1',
+                                'PriceListParametersRef' => '2',
+                                'PriceListType' => '1',
+                                'SalesDocumentType' => '2',
+                                'StartDate' => $item['date'],
+                                'State' => '1',
+                                'Title' => 'Pricing-AUTO-TEST-{Number}',
+                                default => '—',
+                            };
+                            echo Security::e($value);
+                        ?></td>
                     <?php endforeach; ?>
                     <?php foreach ($priceListItemFields as $field): ?>
                         <td><?php
                             $value = match ($field) {
+                                'PriceListItemID','PriceListRef' => 'هنگام ثبت',
+                                'AdditionTolerance','ReductionTolerance' => '0',
+                                'BatchRef','PackageRef','PartTrackingFactorRef1','PartTrackingFactorRef2',
+                                'PartTrackingFactorRef3','PartTrackingFactorRef4','PartTrackingFactorRef5',
+                                'ProductGroupRef','Quantity','TrackingFactor1','TrackingFactor2',
+                                'TrackingFactor3','TrackingFactor4','TrackingFactor5',
+                                'TrackingFactorInputMode1','TrackingFactorInputMode2','TrackingFactorInputMode3',
+                                'TrackingFactorInputMode4','TrackingFactorInputMode5','TrackingFactorValue','Weight' => 'NULL',
+                                'CurrencyRef','Definitiveness' => '1',
                                 'Fee' => number_format((float)($item['net_group'] ?? 0), 2),
                                 'ProductRef' => (int)($item['product_id'] ?? 0) ?: '—',
                                 'ProductUnitRef' => (int)($item['product_unit_ref'] ?? 0) ?: '—',
-                                'RowNumber' => '۱',
-                                'PriceListItemID','PriceListRef' => 'هنگام ثبت',
+                                'RowNumber' => '1',
                                 default => '—',
                             };
                             echo Security::e($value);
@@ -123,9 +147,9 @@ $generatedFields = ['PriceListID','Number','PriceListItemID','PriceListRef','Pri
                     <?php for ($i=0; $i<$maxAgreements; $i++): $agreementRow=$item['rows'][$i] ?? null; foreach ($priceListResultFields as $field): ?>
                         <td><?php
                             $value = match ($field) {
-                                'PaymentAgreementRef' => $agreementRow ? (int)$agreementRow['agreement_id'] : '—',
                                 'PriceListResultRowID','PriceListRef' => $agreementRow ? 'هنگام ثبت' : '—',
-                                default => '—',
+                                'PaymentAgreementRef' => $agreementRow ? (int)$agreementRow['agreement_id'] : '—',
+                                default => $agreementRow ? 'NULL' : '—',
                             };
                             echo Security::e($value);
                         ?></td>
