@@ -18,19 +18,22 @@ final class RahkaranRegistrationService
 
     private function __construct()
     {
-        $configFile = BASE_PATH . '/config/rahkaran-registration.php';
-        if (!is_file($configFile)) {
-            throw new RuntimeException(
-                'تنظیمات اتصال آزمایشی موجود نیست؛ فایل config/rahkaran-registration.php را ایجاد کنید.'
-            );
-        }
+        // Reuse the application's existing local Rahkaran credentials when a
+        // dedicated registration credential file has not been created.
+        // The destination remains hard-bound below to the TEST server/database.
+        $registrationConfig = BASE_PATH . '/config/rahkaran-registration.php';
+        $sharedConfig = BASE_PATH . '/config/rahkaran.php';
+        $config = is_file($registrationConfig)
+            ? (array) require $registrationConfig
+            : (is_file($sharedConfig) ? (array) require $sharedConfig : []);
 
-        $config = (array) require $configFile;
-        $uid = trim((string) ($config['uid'] ?? ''));
-        $pwd = (string) ($config['pwd'] ?? '');
+        $uid = trim((string) ($config['uid'] ?? env('RAHKARAN_UID', '')));
+        $pwd = (string) ($config['pwd'] ?? env('RAHKARAN_PWD', ''));
 
         if ($uid === '' || $pwd === '') {
-            throw new RuntimeException('نام کاربری و رمز عبور اتصال آزمایشی تنظیم نشده است.');
+            throw new RuntimeException(
+                'اعتبارنامه اتصال دیتابیس تست راهکاران تنظیم نشده است؛ uid و pwd را در config/rahkaran-registration.php یا config/rahkaran.php تنظیم کنید.'
+            );
         }
 
         $dsn = 'sqlsrv:Server=192.168.1.110;Database=Rahkaran_sg3;TrustServerCertificate=1';
