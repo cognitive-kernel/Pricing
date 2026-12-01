@@ -29,7 +29,7 @@ $registrationError = (string)($_GET['registration_error'] ?? '');
 $registrationMessage = (string)($_GET['registration_message'] ?? '');
 ?>
 <?php if ($registeredCount > 0): ?><div class="alert alert-success">تعداد گروه‌های ثبت‌شده: <?= number_format($registeredCount) ?></div><?php endif; ?>
-<?php if ($registrationError !== ''): ?><div class="alert alert-danger"><?= $registrationError === 'no_selection' ? 'ابتدا حداقل یک گروه را انتخاب کنید.' : ($registrationError === 'partial_failure' ? 'بعضی گروه‌ها ثبت شدند و ادامه عملیات با خطا متوقف شد.' : 'ثبت انجام نشد.') ?><?php if ($registrationMessage !== ''): ?><div class="mt-2 small"><?= Security::e($registrationMessage) ?></div><?php endif; ?></div><?php endif; ?>
+<?php if ($registrationError !== ''): ?><div class="alert alert-danger"><?= $registrationError === 'partial_failure' ? 'بعضی گروه‌ها ثبت شدند و ادامه عملیات با خطا متوقف شد.' : 'ثبت انجام نشد.' ?><?php if ($registrationMessage !== ''): ?><div class="mt-2 small"><?= Security::e($registrationMessage) ?></div><?php endif; ?></div><?php endif; ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
         <h4 class="mb-1">ثبت در راهکاران</h4>
@@ -70,7 +70,7 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
     <div class="alert alert-info">مورد تأییدشده و ثبت‌نشده‌ای برای نمایش وجود ندارد.</div>
 <?php elseif ($items): ?>
     <div class="alert alert-info py-2">
-        ستون‌های قدیمی حفظ شده‌اند. هر توافق پرداخت و مبلغ نهایی در ستون مستقل آمده است؛
+        ثبت به‌صورت خودکار تمام توافق‌های پرداختِ تأییدشده و ثبت‌نشده را بررسی می‌کند. ستون‌های قدیمی حفظ شده‌اند و هر توافق پرداخت و مبلغ نهایی در ستون مستقل آمده است؛
         ۱۷ فیلد PriceList، ۳۱ فیلد PriceListItem و ۲۵ فیلد PriceListResultRow نیز مستقل نمایش داده می‌شوند.
         شناسه‌های داخلی و شماره تجاری هنگام ثبت تولید می‌شوند؛ مقدارهای ثابت و NULL مطابق کوئری V6 نمایش داده شده‌اند.
     </div>
@@ -82,14 +82,14 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
         <table class="table table-sm table-striped table-hover align-middle text-nowrap">
             <thead class="table-light">
                 <tr>
-                    <th colspan="8">اطلاعات فعلی Pricing (بدون حذف ستون‌های قبلی)</th>
+                    <th colspan="7">اطلاعات فعلی Pricing (بدون حذف ستون‌های قبلی)</th>
                     <?php if ($maxAgreements): ?><th colspan="<?= $maxAgreements * 2 ?>">توافق‌های پرداخت — هر توافق و مبلغ در ستون مستقل</th><?php endif; ?>
                     <th colspan="<?= count($priceListFields) ?>">SLS3.PriceList — ۱۷ فیلد INSERT</th>
                     <th colspan="<?= count($priceListItemFields) ?>">SLS3.PriceListItem — ۳۱ فیلد INSERT</th>
                     <th colspan="<?= count($priceListResultFields) * $maxAgreements ?>">SLS3.PriceListResultRow — ۲۵ فیلد مستقل برای هر توافق پرداخت</th>
                 </tr>
                 <tr>
-                    <th>انتخاب</th><th>نوع</th><th>کد کالا</th><th>نام کالا</th><th>تاریخ استعلام</th><th>واحد راهکاران</th><th>شناسه‌های رصد</th><th>تعداد توافق</th>
+                    <th>نوع</th><th>کد کالا</th><th>نام کالا</th><th>تاریخ استعلام</th><th>واحد راهکاران</th><th>شناسه‌های رصد</th><th>تعداد توافق</th>
                     <?php for ($i=0; $i<$maxAgreements; $i++): ?>
                         <th>توافق پرداخت <?= $i+1 ?></th><th>قیمت نهایی <?= $i+1 ?></th>
                     <?php endfor; ?>
@@ -101,7 +101,6 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
             <tbody>
             <?php foreach ($items as $item): ?>
                 <tr>
-                    <td><input class="form-check-input" type="checkbox" name="group_keys[]" value="<?= Security::e(implode(',', array_column($item['rows'], 'id'))) ?>" aria-label="انتخاب گروه <?= Security::e($item['code']) ?>" <?= ($canRegister && $connectionStatus) ? '' : 'disabled' ?>></td>
                     <td><span class="badge text-bg-<?= $item['type'] === 'queue' ? 'success' : ($item['type'] === 'bulk' ? 'primary' : 'secondary') ?>"><?= Security::e($item['type_title']) ?></span></td>
                     <td><?= Security::e($item['code']) ?></td>
                     <td><?= Security::e($item['name'] ?: 'نام کالا در دیتابیس آزمایشی پیدا نشد') ?></td>
@@ -171,7 +170,7 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
     <?php if ($canRegister): ?>
         <div class="d-flex justify-content-end mt-3">
             <button type="submit" class="btn btn-primary" <?= $connectionStatus ? '' : 'disabled' ?>>
-                <?= $connectionStatus ? 'ثبت گروه‌های انتخاب‌شده در دیتابیس تست راهکاران' : 'اتصال به دیتابیس تست برقرار نیست' ?>
+                <?= $connectionStatus ? 'ثبت خودکار همه گروه‌های واجد شرایط در دیتابیس تست راهکاران' : 'اتصال به دیتابیس تست برقرار نیست' ?>
             </button>
         </div>
     </form>
