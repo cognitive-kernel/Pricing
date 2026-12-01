@@ -207,6 +207,47 @@ final class RahkaranRegistrationService
     }
 
     /**
+     * Return the latest registered PriceList creation date for each product.
+     *
+     * @param array<int, string> $codes
+     * @return array<string, string> ProductCode => YYYY-MM-DD
+     */
+    public function latestRegisteredProductDatesByCodes(array $codes): array
+    {
+        $wanted = array_values(array_unique(array_filter(array_map(
+            static fn($code): string => trim((string) $code),
+            $codes
+        ), static fn(string $code): bool => $code !== '')));
+
+        if (!$wanted) {
+            return [];
+        }
+
+        $in = implode(',', array_fill(0, count($wanted), '?'));
+        $sql = 'SELECT p.Number AS ProductCode,
+                       CONVERT(varchar(10), MAX(pl.CreationDate), 120) AS LatestCreationDate
+                FROM SLS3.PriceList AS pl
+                INNER JOIN SLS3.PriceListItem AS pli ON pli.PriceListRef = pl.PriceListID
+                INNER JOIN SLS3.Product AS p ON p.ProductID = pli.ProductRef
+                WHERE p.Number IN (' . $in . ')
+                GROUP BY p.Number';
+
+        $statement = $this->pdo->prepare($sql);
+        $statement->execute($wanted);
+
+        $latest = [];
+        foreach ($statement->fetchAll() as $row) {
+            $code = trim((string) ($row['ProductCode'] ?? ''));
+            $date = trim((string) ($row['LatestCreationDate'] ?? ''));
+            if ($code !== '' && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $date)) {
+                $latest[$code] = $date;
+            }
+        }
+
+        return $latest;
+    }
+
+    /**
      * Return registered product/date/payment-agreement keys.
      *
      * @param array<int, array{code:string,date:string,agreement_id:int}> $pairs
