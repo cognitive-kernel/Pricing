@@ -71,7 +71,7 @@ $registrationError = (string)($_GET['registration_error'] ?? '');
     <div class="alert alert-info py-2">
         ستون‌های قدیمی حفظ شده‌اند. هر توافق پرداخت و مبلغ نهایی در ستون مستقل آمده است؛
         ۱۷ فیلد PriceList، ۳۱ فیلد PriceListItem و ۲۵ فیلد PriceListResultRow نیز مستقل نمایش داده می‌شوند.
-        مقادیر تولیدی/ثابت‌نشده تا زمان اتصال به نگاشت دقیق INSERT با «—» مشخص‌اند و به‌صورت حدسی پر نمی‌شوند.
+        شناسه‌های داخلی و شماره تجاری هنگام ثبت تولید می‌شوند؛ مقدارهای ثابت و NULL مطابق کوئری V6 نمایش داده شده‌اند.
     </div>
     <?php if ($connectionStatus && $canRegister): ?>
     <form method="post" action="/pricing/public/rahkaran/registration/register">
