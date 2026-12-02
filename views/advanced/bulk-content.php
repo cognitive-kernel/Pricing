@@ -70,7 +70,7 @@
             </div>
             <div class="d-flex gap-2 justify-content-end p-3 border-top">
                 <button type="submit" id="company-bulk-save" class="btn btn-primary">ثبت</button>
-                <a href="/pricing/public/prices/list" class="btn btn-secondary">انصراف</a>
+                <a href="/Pricing/public/prices" class="btn btn-secondary">انصراف</a>
             </div>
             <div class="px-3 pb-3"><div id="company-bulk-message" class="small" role="status" aria-live="polite"></div></div>
         </form>
