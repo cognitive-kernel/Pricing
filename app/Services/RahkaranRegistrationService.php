@@ -149,7 +149,7 @@ final class RahkaranRegistrationService
 
     /**
      * Return product/date keys already present in Rahkaran.
-     * The match is ProductCode + CreationDate rounded to the minute.
+     * The match is ProductCode + exact InquiryDate second.
      *
      * @param array<int, array{code:string,date:string}> $pairs
      * @return array<string, bool>
@@ -166,16 +166,15 @@ final class RahkaranRegistrationService
         foreach ($pairs as $pair) {
             $code = trim((string) ($pair['code'] ?? ''));
             $date = self::dateTimeString($pair['date'] ?? '');
-            if ($code === '' || strlen($date) < 16) {
+            if ($code === '' || !self::isValidDateTimeString($date)) {
                 continue;
             }
 
-            $minute = substr($date, 0, 16);
-            $start = DateTimeImmutable::createFromFormat('Y-m-d H:i', $minute);
+            $start = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $date);
             if (!$start) {
                 continue;
             }
-            $end = $start->modify('+1 minute');
+            $end = $start->modify('+1 second');
 
             $conditions[] = '(p.Number = ? AND pl.CreationDate >= ? AND pl.CreationDate < ?)';
             $params[] = $code;
@@ -188,7 +187,7 @@ final class RahkaranRegistrationService
         }
 
         $sql = 'SELECT DISTINCT p.Number AS ProductCode,
-                       CONVERT(varchar(16), pl.CreationDate, 120) AS CreationMinute
+                       CONVERT(varchar(19), pl.CreationDate, 120) AS CreationSecond
                 FROM SLS3.PriceList AS pl
                 INNER JOIN SLS3.PriceListItem AS pli ON pli.PriceListRef = pl.PriceListID
                 INNER JOIN SLS3.Product AS p ON p.ProductID = pli.ProductRef
@@ -199,7 +198,7 @@ final class RahkaranRegistrationService
 
         $registered = [];
         foreach ($statement->fetchAll() as $row) {
-            $key = trim((string) $row['ProductCode']) . '|' . trim((string) $row['CreationMinute']);
+            $key = trim((string) $row['ProductCode']) . '|' . trim((string) $row['CreationSecond']);
             $registered[$key] = true;
         }
 
@@ -210,7 +209,7 @@ final class RahkaranRegistrationService
      * Return the latest registered PriceList creation date for each product.
      *
      * @param array<int, string> $codes
-     * @return array<string, string> ProductCode => YYYY-MM-DD
+     * @return array<string, string> ProductCode => YYYY-MM-DD HH:MM:SS
      */
     public function latestRegisteredProductDatesByCodes(array $codes): array
     {
@@ -225,7 +224,7 @@ final class RahkaranRegistrationService
 
         $in = implode(',', array_fill(0, count($wanted), '?'));
         $sql = 'SELECT p.Number AS ProductCode,
-                       CONVERT(varchar(10), MAX(pl.CreationDate), 120) AS LatestCreationDate
+                       CONVERT(varchar(19), MAX(pl.CreationDate), 120) AS LatestCreationDate
                 FROM SLS3.PriceList AS pl
                 INNER JOIN SLS3.PriceListItem AS pli ON pli.PriceListRef = pl.PriceListID
                 INNER JOIN SLS3.Product AS p ON p.ProductID = pli.ProductRef
@@ -239,7 +238,7 @@ final class RahkaranRegistrationService
         foreach ($statement->fetchAll() as $row) {
             $code = trim((string) ($row['ProductCode'] ?? ''));
             $date = trim((string) ($row['LatestCreationDate'] ?? ''));
-            if ($code !== '' && preg_match('/^\\d{4}-\\d{2}-\\d{2}$/', $date)) {
+            if ($code !== '' && self::isValidDateTimeString($date)) {
                 $latest[$code] = $date;
             }
         }
@@ -261,20 +260,19 @@ final class RahkaranRegistrationService
             $code = trim((string) ($pair['code'] ?? ''));
             $date = self::dateTimeString($pair['date'] ?? '');
             $agreementId = (int) ($pair['agreement_id'] ?? 0);
-            if ($code === '' || strlen($date) < 10 || $agreementId <= 0) {
+            if ($code === '' || !self::isValidDateTimeString($date) || $agreementId <= 0) {
                 continue;
             }
 
-            $day = substr($date, 0, 10);
-            $start = DateTimeImmutable::createFromFormat('!Y-m-d', $day);
+            $start = DateTimeImmutable::createFromFormat('!Y-m-d H:i:s', $date);
             if (!$start) {
                 continue;
             }
 
             $conditions[] = '(p.Number = ? AND pl.CreationDate >= ? AND pl.CreationDate < ? AND rr.PaymentAgreementRef = ?)';
             $params[] = $code;
-            $params[] = $start->format('Y-m-d 00:00:00');
-            $params[] = $start->modify('+1 day')->format('Y-m-d 00:00:00');
+            $params[] = $start->format('Y-m-d H:i:s');
+            $params[] = $start->modify('+1 second')->format('Y-m-d H:i:s');
             $params[] = $agreementId;
         }
 
@@ -283,7 +281,7 @@ final class RahkaranRegistrationService
         }
 
         $sql = 'SELECT DISTINCT p.Number AS ProductCode,
-                       CONVERT(varchar(10), pl.CreationDate, 120) AS CreationDay,
+                       CONVERT(varchar(19), pl.CreationDate, 120) AS CreationSecond,
                        rr.PaymentAgreementRef
                 FROM SLS3.PriceList AS pl
                 INNER JOIN SLS3.PriceListItem AS pli ON pli.PriceListRef = pl.PriceListID
@@ -297,7 +295,7 @@ final class RahkaranRegistrationService
         $registered = [];
         foreach ($statement->fetchAll() as $row) {
             $key = trim((string) $row['ProductCode']) . '|'
-                . trim((string) $row['CreationDay']) . '|'
+                . trim((string) $row['CreationSecond']) . '|'
                 . (int) $row['PaymentAgreementRef'];
             $registered[$key] = true;
         }
@@ -396,7 +394,7 @@ final class RahkaranRegistrationService
         }
 
         // Match the explicit duplicate rule: PriceList.CreationDate must be
-        // the Pricing InquiryDate minute, not the web server's current time.
+        // the complete Pricing InquiryDate timestamp, including seconds.
         $sql = str_replace('SET @Now=GETDATE();', 'SET @Now=@StartDate;', $sql, $nowCount);
         if ($nowCount !== 1) {
             throw new RuntimeException('نگاشت CreationDate در اسکریپت V6 قابل اعمال نیست؛ ثبت متوقف شد.');
@@ -416,10 +414,10 @@ final class RahkaranRegistrationService
         INNER JOIN SLS3.PriceListResultRow AS rr ON rr.PriceListRef=pl.PriceListID
         INNER JOIN @Items AS src ON src.ProductCode=p.Number
         INNER JOIN @Agreements AS requested ON requested.PaymentAgreementRef=rr.PaymentAgreementRef
-        WHERE pl.CreationDate>=CONVERT(date,@StartDate)
-          AND pl.CreationDate<DATEADD(DAY,1,CONVERT(date,@StartDate))
+        WHERE pl.CreationDate>=@StartDate
+          AND pl.CreationDate<DATEADD(SECOND,1,@StartDate)
     )
-        THROW 52053,'Product, InquiryDate minute and PaymentAgreement already registered.',1;";
+        THROW 52053,'Product, InquiryDate second and PaymentAgreement already registered.',1;";
         $sql = str_replace($reservationLockQuery, $duplicateGuard, $sql, $guardCount);
         if ($guardCount !== 1) {
             throw new RuntimeException('محافظ ثبت تکراری در V6 اضافه نشد؛ ثبت متوقف شد.');
