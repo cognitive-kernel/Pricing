@@ -218,9 +218,10 @@ $(function(){
     if(selectAll&&!selectAll._approvalBound){
       selectAll._approvalBound=true;
       selectAll.addEventListener('change',function(){
-        const shouldSelectAll=selectAll.checked;
+        const all=groups();
+        const shouldSelectAll=!all.some(box=>box.checked);
         selectAll.indeterminate=false;
-        groups().forEach(box=>{
+        all.forEach(box=>{
           box.checked=shouldSelectAll;
           syncGroup(box);
         });
