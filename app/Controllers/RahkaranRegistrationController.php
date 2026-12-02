@@ -94,16 +94,13 @@ final class RahkaranRegistrationController
                 $registeredKeys += $rahkaran->registeredProductAgreementKeys($pairBatch);
             }
 
-            // Group selected, still-unregistered agreements only.
-            // Same product + inquiry day + net fee => one PriceList header.
+            // Group selected, still-unregistered agreements by exact InquiryDate second and net fee.
             $groups = [];
             foreach ($selectedRows as $row) {
                 $code = trim((string)$row['ProductCode']);
                 $date = RahkaranRegistrationService::dateTimeString($row['InquiryDate']);
-                $day = substr($date, 0, 10);
-                $minute = substr($date, 0, 16);
                 $agreementId = (int)$row['PaymentAgreementID'];
-                $registeredKey = $code . '|' . $day . '|' . $agreementId;
+                $registeredKey = $code . '|' . $date . '|' . $agreementId;
                 if (isset($registeredKeys[$registeredKey])) {
                     continue;
                 }
@@ -113,16 +110,12 @@ final class RahkaranRegistrationController
                     throw new \RuntimeException('مبلغ خالص یکی از توافق‌های انتخاب‌شده معتبر نیست.');
                 }
                 $feeSql = number_format($fee, 6, '.', '');
-                $groupKey = $code . '|' . $day . '|' . $feeSql;
+                $groupKey = $code . '|' . $date . '|' . $feeSql;
 
                 if (!isset($groups[$groupKey])) {
-                    $startDate = DateTimeImmutable::createFromFormat('!Y-m-d', $day);
-                    if (!$startDate) {
-                        throw new \RuntimeException('تبدیل روز استعلام به تاریخ میلادی ناموفق بود.');
-                    }
                     $groups[$groupKey] = [
                         'code' => $code,
-                        'date' => $startDate->format('Y-m-d 00:00:00'),
+                        'date' => $date,
                         'fee' => $fee,
                         'agreements' => [],
                     ];
@@ -277,13 +270,12 @@ final class RahkaranRegistrationController
                     continue;
                 }
 
-                $day = substr($date, 0, 10);
                 $agreementId = (int) ($row['PaymentAgreementID'] ?? 0);
-                $key = $code . '|' . $day . '|' . $agreementId;
+                $key = $code . '|' . $date . '|' . $agreementId;
                 if (isset($registeredKeys[$key])) {
                     continue;
                 }
-                if (isset($latestRegisteredDates[$code]) && $day < $latestRegisteredDates[$code]) {
+                if (isset($latestRegisteredDates[$code]) && $date < $latestRegisteredDates[$code]) {
                     continue;
                 }
                 $product = $products[$code] ?? [];
@@ -291,19 +283,19 @@ final class RahkaranRegistrationController
                 $isBulk = !$isQueue && (int) ($row['IsCompanySource'] ?? 0) === 1;
 
                 $dateJalali = Jalali::fromGregorian(substr($date, 0, 10));
-                $time = strlen($date) >= 16 ? substr($date, 11, 5) : '';
+                $time = strlen($date) >= 19 ? substr($date, 11, 8) : '';
                 if ($time !== '') {
                     $dateJalali .= ' ' . $time;
                 }
 
-                // Each product + inquiry day may have multiple price groups.
+                // Each exact product/inquiry timestamp may have multiple net-price groups.
                 // Payment agreements are grouped only when their final net amount matches.
                 $netAmount = (string) ($row['netamount'] ?? '0');
                 $netNumeric = (float) $netAmount;
                 $priceGroupKey = number_format($netNumeric, 6, '.', '');
-                // Payment agreements stay separate in the table; equal product/date/fee rows
+                // Payment agreements stay separate in the table; equal product/timestamp/fee rows
                 // form one registration group and create separate ResultRows under one header.
-                $groupKey = $code . '|' . $day . '|net:' . $priceGroupKey;
+                $groupKey = $code . '|' . $date . '|net:' . $priceGroupKey;
 
                 if (!isset($items[$groupKey])) {
                     $items[$groupKey] = [
@@ -313,8 +305,8 @@ final class RahkaranRegistrationController
                         'code' => $code,
                         'name' => (string) ($product['Name'] ?? ''),
                         'product_id' => (int) ($product['ProductID'] ?? 0),
-                        'date' => $day . ' 00:00:00',
-                        'date_jalali' => Jalali::fromGregorian($day),
+                        'date' => $date,
+                        'date_jalali' => Jalali::fromGregorian(substr($date, 0, 10)) . ' ' . substr($date, 11, 8),
                         'unit' => (string) ($product['UnitName'] ?? ''),
                         'product_unit_ref' => (int) ($product['ProductUnitRef'] ?? 0),
                         'net_group' => $netNumeric,
