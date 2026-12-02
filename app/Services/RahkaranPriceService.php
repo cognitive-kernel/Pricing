@@ -154,9 +154,9 @@ final class RahkaranPriceService
         return $rows;
     }
 
-    public function unitIdByCode(string $code): ?int
+    public function unitIdByCode(string|int $code): ?int
     {
-        $code = trim($code);
+        $code = trim((string) $code);
         if ($code === '') {
             return null;
         }
