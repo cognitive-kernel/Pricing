@@ -1,27 +1,5 @@
 <?php use App\Core\Security; ?>
 <?php
-$priceListFields = [
-    'PriceListID','ConfirmationDate','CreationDate','Creator','CurrencyRef','EndDate',
-    'FeeMapperPolicyRef','FeePolicyRef','LastModificationDate','LastModifier','Number',
-    'PriceListParametersRef','PriceListType','SalesDocumentType','StartDate','State','Title'
-];
-$priceListItemFields = [
-    'PriceListItemID','AdditionTolerance','BatchRef','CurrencyRef','Definitiveness','Fee',
-    'PackageRef','PartTrackingFactorRef1','PartTrackingFactorRef2','PartTrackingFactorRef3',
-    'PartTrackingFactorRef4','PartTrackingFactorRef5','PriceListRef','ProductGroupRef',
-    'ProductRef','ProductUnitRef','Quantity','ReductionTolerance','RowNumber',
-    'TrackingFactor1','TrackingFactor2','TrackingFactor3','TrackingFactor4','TrackingFactor5',
-    'TrackingFactorInputMode1','TrackingFactorInputMode2','TrackingFactorInputMode3',
-    'TrackingFactorInputMode4','TrackingFactorInputMode5','TrackingFactorValue','Weight'
-];
-$priceListResultFields = [
-    'PriceListResultRowID','BrokerRef','CustomerRef','DistributorRef','DivisionRef',
-    'GroupCustomerRef','InventoryRef','PaymentAgreementRef','PlantRef','PriceListRef',
-    'ProductPackRef','RegionalDivisionRef','RouteRef','SalesAreaRef','SalesChannelRef',
-    'SalesGroupRef','SalesOfficeRef','SalesOrganizationRef','SalesTerritoryRef','SalesTypeRef',
-    'ShippingPointRef','TermOfDeliveryRef','TermOfPaymentRef','Type','Weight'
-];
-$insertFields = array_merge($priceListFields, $priceListItemFields, $priceListResultFields);
 $maxAgreements = 0;
 foreach ($items as $group) $maxAgreements = max($maxAgreements, count($group['rows']));
 $registeredCount = max(0, (int)($_GET['registered'] ?? 0));
@@ -84,18 +62,12 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
                 <tr>
                     <th colspan="8">اطلاعات فعلی Pricing (بدون حذف ستون‌های قبلی)</th>
                     <?php if ($maxAgreements): ?><th colspan="<?= $maxAgreements * 2 ?>">توافق‌های پرداخت — هر توافق و مبلغ در ستون مستقل</th><?php endif; ?>
-                    <th colspan="<?= count($priceListFields) ?>">SLS3.PriceList — ۱۷ فیلد INSERT</th>
-                    <th colspan="<?= count($priceListItemFields) ?>">SLS3.PriceListItem — ۳۱ فیلد INSERT</th>
-                    <th colspan="<?= count($priceListResultFields) * $maxAgreements ?>">SLS3.PriceListResultRow — ۲۵ فیلد مستقل برای هر توافق پرداخت</th>
                 </tr>
                 <tr>
                     <th>انتخاب</th><th>نوع</th><th>کد کالا</th><th>نام کالا</th><th>تاریخ استعلام</th><th>واحد راهکاران</th><th>شناسه‌های رصد</th><th>تعداد توافق</th>
                     <?php for ($i=0; $i<$maxAgreements; $i++): ?>
                         <th>توافق پرداخت <?= $i+1 ?></th><th>قیمت نهایی <?= $i+1 ?></th>
                     <?php endfor; ?>
-                    <?php foreach ($priceListFields as $field): ?><th><?= Security::e($field) ?></th><?php endforeach; ?>
-                    <?php foreach ($priceListItemFields as $field): ?><th><?= Security::e($field) ?></th><?php endforeach; ?>
-                    <?php for ($i=0; $i<$maxAgreements; $i++): foreach ($priceListResultFields as $field): ?><th><?= Security::e($field) ?> — توافق <?= $i+1 ?></th><?php endforeach; endfor; ?>
                 </tr>
             </thead>
             <tbody>
@@ -113,56 +85,6 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
                         <td><?= $agreementRow ? Security::e($agreementRow['agreement']) : '—' ?></td>
                         <td><?= $agreementRow ? number_format((float)$agreementRow['net'], 2) : '—' ?></td>
                     <?php endfor; ?>
-                    <?php foreach ($priceListFields as $field): ?>
-                        <td><?php
-                            $value = match ($field) {
-                                'PriceListID','Number' => 'هنگام ثبت — الگوریتم V6 تست',
-                                'ConfirmationDate','EndDate','FeeMapperPolicyRef','FeePolicyRef' => 'NULL',
-                                'CreationDate','LastModificationDate' => $item['date'],
-                                'Creator','LastModifier' => '231',
-                                'CurrencyRef' => '1',
-                                'PriceListParametersRef' => '2',
-                                'PriceListType' => '1',
-                                'SalesDocumentType' => '2',
-                                'StartDate' => $item['date'],
-                                'State' => '1',
-                                'Title' => 'Pricing-AUTO-TEST-{Number}',
-                                default => '—',
-                            };
-                            echo Security::e($value);
-                        ?></td>
-                    <?php endforeach; ?>
-                    <?php foreach ($priceListItemFields as $field): ?>
-                        <td><?php
-                            $value = match ($field) {
-                                'PriceListItemID','PriceListRef' => 'هنگام ثبت',
-                                'AdditionTolerance','ReductionTolerance' => '0',
-                                'BatchRef','PackageRef','PartTrackingFactorRef1','PartTrackingFactorRef2',
-                                'PartTrackingFactorRef3','PartTrackingFactorRef4','PartTrackingFactorRef5',
-                                'ProductGroupRef','Quantity','TrackingFactor1','TrackingFactor2',
-                                'TrackingFactor3','TrackingFactor4','TrackingFactor5',
-                                'TrackingFactorInputMode1','TrackingFactorInputMode2','TrackingFactorInputMode3',
-                                'TrackingFactorInputMode4','TrackingFactorInputMode5','TrackingFactorValue','Weight' => 'NULL',
-                                'CurrencyRef','Definitiveness' => '1',
-                                'Fee' => number_format((float)($item['net_group'] ?? 0), 2),
-                                'ProductRef' => (int)($item['product_id'] ?? 0) ?: '—',
-                                'ProductUnitRef' => (int)($item['product_unit_ref'] ?? 0) ?: '—',
-                                'RowNumber' => '1',
-                                default => '—',
-                            };
-                            echo Security::e($value);
-                        ?></td>
-                    <?php endforeach; ?>
-                    <?php for ($i=0; $i<$maxAgreements; $i++): $agreementRow=$item['rows'][$i] ?? null; foreach ($priceListResultFields as $field): ?>
-                        <td><?php
-                            $value = match ($field) {
-                                'PriceListResultRowID','PriceListRef' => $agreementRow ? 'هنگام ثبت' : '—',
-                                'PaymentAgreementRef' => $agreementRow ? (int)$agreementRow['agreement_id'] : '—',
-                                default => $agreementRow ? 'NULL' : '—',
-                            };
-                            echo Security::e($value);
-                        ?></td>
-                    <?php endforeach; endfor; ?>
                 </tr>
             <?php endforeach; ?>
             </tbody>
