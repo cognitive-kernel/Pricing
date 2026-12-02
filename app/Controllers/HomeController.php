@@ -33,6 +33,14 @@ final class HomeController
             ],
             [
                 'permission' => 'prices.approvals.view',
+                'title' => 'ثبت در راهکاران',
+                'description' => 'مشاهده موارد تأییدشده و آماده‌سازی ثبت در دیتابیس راهکاران',
+                'url' => '/pricing/public/rahkaran/registration',
+                'symbol' => 'راهکاران',
+                'tone' => 'dark',
+            ],
+            [
+                'permission' => 'prices.approvals.view',
                 'title' => 'تأیید قیمت‌ها',
                 'description' => 'بررسی و تأیید یا رد آخرین رصد ثبت‌شده برای هر کالا',
                 'url' => '/pricing/public/prices/approvals',

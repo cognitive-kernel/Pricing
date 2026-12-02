@@ -10,6 +10,7 @@ use App\Services\PermissionService;
 $menus=[
  'عملیات قیمت'=>[
   ['prices.view','لیست قیمت‌ها','/pricing/public/prices'],
+  ['prices.approvals.view','ثبت در راهکاران','/pricing/public/rahkaran/registration'],
   ['prices.create','ثبت قیمت','/pricing/public/prices/create'],
   ['prices.queue.view','لیستی','/pricing/public/prices/queue'],
   ['products.bulk','شرکتی','/pricing/public/products/bulk'],
@@ -48,8 +49,8 @@ $menus=[
   ['admin.groups.view','گروه‌ها و دسترسی‌ها','/pricing/public/admin/groups'],
  ],
 ];
-foreach($menus as $label=>$items){
- $visible=array_values(array_filter($items,fn($m)=>PermissionService::allows($uid,$m[0])));
+foreach($menus as $label=>$menuItems){
+ $visible=array_values(array_filter($menuItems,fn($m)=>PermissionService::allows($uid,$m[0])));
  if(!$visible)continue;
  ?><div class="dropdown">
  <button class="btn btn-sm btn-outline-light dropdown-toggle" data-bs-toggle="dropdown"><?=$label?></button>
