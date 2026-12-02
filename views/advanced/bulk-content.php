@@ -1,4 +1,4 @@
-<?php use App\\Core\\Security; use App\\Support\\Jalali; $todayJalali = Jalali::fromGregorian(date('Y-m-d')); ?>
+<?php use App\Core\Security; use App\Support\Jalali; $todayJalali = Jalali::fromGregorian(date('Y-m-d')); ?>
 <h4 class="mb-3">شرکتی</h4>
 <div class="card card-body">
     <label for="company-list" class="form-label">انتخاب شرکت</label>
