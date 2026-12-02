@@ -21,9 +21,9 @@
             <input type="search" id="company-items-search" class="form-control" placeholder="جستجو بر اساس کد، نام یا واحد..." autocomplete="off">
             <div class="form-text" id="company-items-search-count" aria-live="polite"></div>
         </div>
-        <form id="company-bulk-price-form">
-            <input type="hidden" id="company-row-csrf" value="<?= Security::e(Security::csrf()) ?>">
-            <input type="hidden" id="company-row-code" value="<?= Security::e($selectedCode) ?>">
+        <form id="company-bulk-price-form" method="post" action="/pricing/public/products/bulk-save-row">
+            <input type="hidden" id="company-row-csrf" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
+            <input type="hidden" id="company-row-code" name="company_code" value="<?= Security::e($selectedCode) ?>">
             <div class="p-3 border-bottom">
                 <label class="form-label">توافق پرداخت</label>
                 <div id="company-payment-agreement-options" class="dropdown payment-agreement-list payment-agreement-dropdown" data-bs-auto-close="outside">
