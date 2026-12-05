@@ -60,7 +60,7 @@ use App\Support\Jalali;
 
     <td>
         <?php if ($rahkaran): ?>
-            <?= \\App\\Support\\NumberFormatter::money($rahkaran['MajorUnit_Remaining'] ?? 0) ?>
+            <?= \App\Support\NumberFormatter::money($rahkaran['MajorUnit_Remaining'] ?? 0) ?>
         <?php else: ?>
             —
         <?php endif; ?>
@@ -68,7 +68,7 @@ use App\Support\Jalali;
 
     <td>
         <?php if ($rahkaran): ?>
-            <div><strong><?= NumberFormatter::money($rahkaran['Announcement_price'] ?? 0) ?></strong> <?= Security::e((string) ($rahkaran['Announcement_unit'] ?? '')) ?></div>
+            <div><strong><?= \App\Support\NumberFormatter::money($rahkaran['Announcement_price'] ?? 0) ?></strong> <?= Security::e((string) ($rahkaran['Announcement_unit'] ?? '')) ?></div>
             <div class="small text-muted">
                 <?= Security::e((string) ($rahkaran['Announcement_date'] ?? '')) ?>
                 · <?= (int) ($rahkaran['Announcement_diff'] ?? 0) ?> روز
@@ -80,7 +80,7 @@ use App\Support\Jalali;
 
     <td>
         <?php if ($rahkaran && $rahkaran['invoice_price'] !== null): ?>
-            <div><strong><?= NumberFormatter::money($rahkaran['invoice_price']) ?></strong> <?= Security::e((string) ($rahkaran['invoice_unit'] ?? '')) ?></div>
+            <div><strong><?= \App\Support\NumberFormatter::money($rahkaran['invoice_price']) ?></strong> <?= Security::e((string) ($rahkaran['invoice_unit'] ?? '')) ?></div>
             <div class="small text-muted">
                 <?= Security::e((string) ($rahkaran['invoice_date'] ?? '')) ?>
                 <?php if ($rahkaran['invoice_diff'] !== null): ?> · <?= (int) $rahkaran['invoice_diff'] ?> روز<?php endif; ?>
@@ -101,7 +101,7 @@ use App\Support\Jalali;
                         </div>
                     <?php else: ?>
                         · میانگین:
-                        <strong><?= NumberFormatter::money($group['average_price']) ?> <?= Security::e((string) ($p['unit_name'] ?? '')) ?></strong>
+                        <strong><?= \App\Support\NumberFormatter::money($group['average_price']) ?> <?= Security::e((string) ($p['unit_name'] ?? '')) ?></strong>
                     <?php endif; ?>
                 </div>
             <?php endforeach; ?>
