@@ -60,7 +60,7 @@ use App\Support\Jalali;
 
     <td>
         <?php if ($rahkaran): ?>
-            <?= NumberFormatter::money($rahkaran['MajorUnit_Remaining'] ?? 0) ?>
+            <?= \\App\\Support\\NumberFormatter::money($rahkaran['MajorUnit_Remaining'] ?? 0) ?>
         <?php else: ?>
             —
         <?php endif; ?>
