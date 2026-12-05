@@ -83,7 +83,7 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
                     <td><?= (int) $item['record_count'] ?></td>
                     <?php for ($i=0; $i<$maxAgreements; $i++): $agreementRow=$item['rows'][$i] ?? null; ?>
                         <td><?= $agreementRow ? Security::e($agreementRow['agreement']) : '—' ?></td>
-                        <td><?= $agreementRow ? NumberFormatter::money($agreementRow['net']) : '—' ?></td>
+                        <td><?= $agreementRow ? \\App\\Support\\NumberFormatter::money($agreementRow['net']) : '—' ?></td>
                     <?php endfor; ?>
                 </tr>
             <?php endforeach; ?>
