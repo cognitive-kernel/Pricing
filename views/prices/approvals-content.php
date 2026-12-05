@@ -44,7 +44,7 @@
                     <td><?= Security::e((string)$r['Source']) ?><?= count($group['ids']) > 1 ? ' ('.count($group['ids']).' قیمت)' : '' ?></td>
                     <td>
                         <?php if ($group['warning']): ?>
-                            <span class="text-danger fw-bold">اختلاف فاحش: <?= Security::e(implode('، ', array_map(static fn($p) => NumberFormatter::money($p), $group['prices']))) ?></span>
+                            <span class="text-danger fw-bold">اختلاف فاحش: <?= Security::e(implode('، ', array_map(static fn($p) => \\App\\Support\\NumberFormatter::money($p), $group['prices']))) ?></span>
                         <?php else: ?>
                             <?= NumberFormatter::money($group['average_price'] ?? $r['Price']) ?>
                             <?php if (count($group['ids']) > 1): ?><small class="text-muted d-block">میانگین <?= count($group['ids']) ?> قیمت</small><?php endif; ?>
