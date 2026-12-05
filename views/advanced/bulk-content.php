@@ -62,7 +62,7 @@
                             <td><input class="form-control form-control-sm" value="<?= Security::e($todayJalali) ?>" readonly aria-label="تاریخ رصد"></td>
                             <td class="company-source"><?= Security::e($selectedCompanyName ?? '') ?></td>
                             <td><?= Security::e((string) ($member['unit_name'] ?? '')) ?: '—' ?></td>
-                            <td><input type="number" min="0.01" step="any" inputmode="decimal" class="form-control form-control-sm company-final-price" placeholder="مبلغ نهایی" aria-label="مبلغ نهایی"></td>
+                            <td><input type="text" inputmode="decimal" class="form-control form-control-sm company-final-price price-format" placeholder="مبلغ نهایی" aria-label="مبلغ نهایی"></td>
                         </tr>
                     <?php endforeach; endif; ?>
                     </tbody>

@@ -44,16 +44,16 @@
                     <td><?= Security::e((string)$r['Source']) ?><?= count($group['ids']) > 1 ? ' ('.count($group['ids']).' قیمت)' : '' ?></td>
                     <td>
                         <?php if ($group['warning']): ?>
-                            <span class="text-danger fw-bold">اختلاف فاحش: <?= Security::e(implode('، ', array_map(static fn($p) => number_format((float)$p, 2), $group['prices']))) ?></span>
+                            <span class="text-danger fw-bold">اختلاف فاحش: <?= Security::e(implode('، ', array_map(static fn($p) => \App\Support\NumberFormatter::money($p), $group['prices']))) ?></span>
                         <?php else: ?>
-                            <?= number_format((float)($group['average_price'] ?? $r['Price']), 2) ?>
+                            <?= \App\Support\NumberFormatter::money($group['average_price'] ?? $r['Price']) ?>
                             <?php if (count($group['ids']) > 1): ?><small class="text-muted d-block">میانگین <?= count($group['ids']) ?> قیمت</small><?php endif; ?>
                         <?php endif; ?>
                     </td>
                     <td><?= Security::e((string)($r['UnitName'] ?? '')) ?></td>
                     <td><?= Security::e((string)($r['PaymentAgreementTitle'] ?? '')) ?></td>
-                    <td><?= number_format((float)($r['grossprice'] ?? 0), 2) ?></td>
-                    <td><?= number_format($netAmount, 2) ?></td>
+                    <td><?= \App\Support\NumberFormatter::money($r['grossprice'] ?? 0) ?></td>
+                    <td><?= \App\Support\NumberFormatter::money($netAmount) ?></td>
                     <td><?= Security::e((string)($r['CreatorUsername'] ?? '')) ?></td>
                 </tr>
             <?php endforeach; endif; ?>
