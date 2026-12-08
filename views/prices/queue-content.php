@@ -6,7 +6,7 @@
         <select id="list-selection" name="code" class="form-select" data-searchable-loaded-select data-search-placeholder="جستجوی نام لیست...">
             <option value="">یک لیست انتخاب کنید</option>
             <?php foreach ($lists as $list): ?>
-                <option value="<?= Security::e((string) $list['listcode']) ?>" <?= $selectedCode === trim((string) $list['listcode']) ? 'selected' : '' ?>><?= Security::e($list['listname']) ?></option>
+                <option value="<?= Security::e((string) $list['EntityGroupID']) ?>" <?= $selectedCode === trim((string) $list['EntityGroupID']) ? 'selected' : '' ?>><?= Security::e($list['Name']) ?></option>
             <?php endforeach; ?>
         </select>
         <noscript><button type="submit" class="btn btn-primary mt-2">نمایش اقلام</button></noscript>

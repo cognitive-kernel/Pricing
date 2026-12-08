@@ -198,6 +198,28 @@ final class RahkaranPriceService
         return $result;
     }
 
+    /**
+     * Load selectable entity groups from Rahkaran for the requested grouping.
+     * EntityGroupID is also used as GroupRef when loading the group's members.
+     */
+    public function entityGroups(int $groupingRef): array
+    {
+        if ($groupingRef <= 0) {
+            return [];
+        }
+
+        $statement = $this->pdo->prepare(
+            'SELECT EntityGroupID, Name
+             FROM GNR3.EntityGroup
+             WHERE EntityGroupingRef IN (:groupingRef)
+             ORDER BY Name'
+        );
+        $statement->bindValue(':groupingRef', $groupingRef, PDO::PARAM_INT);
+        $statement->execute();
+
+        return $statement->fetchAll(PDO::FETCH_ASSOC);
+    }
+
     public function paymentAgreements(): array
     {
         $sql = 'SELECT [PaymentAgreementID], [Number], [Title]
