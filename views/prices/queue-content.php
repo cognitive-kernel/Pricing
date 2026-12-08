@@ -2,7 +2,8 @@
 <div class="mb-3"><h4 class="mb-1">لیستی</h4></div>
 <div class="card card-body mb-3">
     <label for="list-selection" class="form-label">انتخاب لیست</label>
-    <form method="get" action="/pricing/public/prices/queue" data-auto-submit-on-change>
+    <form method="post" action="/pricing/public/prices/queue/select" data-auto-submit-on-change>
+        <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
         <select id="list-selection" name="code" class="form-select" data-searchable-loaded-select data-search-placeholder="جستجوی نام لیست...">
             <option value="">یک لیست انتخاب کنید</option>
             <?php foreach ($lists as $list): ?>
@@ -13,26 +14,33 @@
     </form>
 </div>
 
-<?php if (isset($_GET['saved']) && (int) $_GET['saved'] > 0): ?><div class="alert alert-success mt-3"><?= (int) $_GET['saved'] ?> کالا ثبت شد.</div><?php endif; ?>
+<?php if (!empty($savedCount)): ?><div class="alert alert-success mt-3"><?= (int) $savedCount ?> کالا ثبت شد.</div><?php endif; ?>
 <?php if (!empty($loadError)): ?>
     <div class="alert alert-danger mt-3"><?= Security::e($loadError) ?></div>
 <?php endif; ?>
 
 <?php if ($selectedCode !== ''): ?>
     <div class="card card-body mb-3">
-        <form method="get" action="/pricing/public/prices/queue" class="row g-2 align-items-end">
-            <input type="hidden" name="code" value="<?= Security::e($selectedCode) ?>">
-            <div class="col-md-5">
-                <label for="source-payment-agreement" class="form-label">توافق پرداخت مبنا (ثبت قبلی)</label>
-                <select id="source-payment-agreement" name="source_payment_agreement_id" class="form-select">
-                    <option value="0" <?= (int) ($sourcePaymentAgreementId ?? 0) === 0 ? 'selected' : '' ?>>بدون فیلتر؛ آخرین قیمت رصد بازار</option>
-                    <?php foreach (($paymentAgreements ?? []) as $agreement): ?>
-                        <option value="<?= (int) $agreement['PaymentAgreementID'] ?>" <?= (int) ($sourcePaymentAgreementId ?? 0) === (int) $agreement['PaymentAgreementID'] ? 'selected' : '' ?>>
-                            <?= Security::e((string) $agreement['Title']) ?>
-                        </option>
-                    <?php endforeach; ?>
-                </select>
-                <div class="form-text">با انتخاب توافق قبلی، فقط کالاهای این لیست که برای آن توافق ثبت شده‌اند نمایش داده می‌شوند؛ مبلغ نهایی آخرین ثبت، مبنای قیمت قرار می‌گیرد.</div>
+        <form method="post" action="/pricing/public/prices/queue/source-filter" class="row g-2 align-items-end">
+            <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
+            <div class="col-md-6">
+                <label class="form-label">توافق پرداخت مبنا (ثبت قبلی)</label>
+                <div id="queue-source-payment-agreement-options" class="dropdown payment-agreement-list payment-agreement-dropdown" data-bs-auto-close="outside">
+                    <button class="btn btn-outline-secondary dropdown-toggle w-100 text-start payment-agreement-toggle" type="button" data-bs-toggle="dropdown" aria-expanded="false">
+                        <span class="payment-agreement-summary">انتخاب توافق پرداخت مبنا</span>
+                    </button>
+                    <div class="dropdown-menu w-100 p-2 payment-agreement-menu" style="max-height:260px;overflow-y:auto" role="group" aria-label="انتخاب توافق‌های پرداخت مبنا">
+                        <?php foreach (($paymentAgreements ?? []) as $agreement): ?>
+                            <?php $agreementId = (int) $agreement['PaymentAgreementID']; ?>
+                            <div class="form-check">
+                                <input class="form-check-input queue-source-payment-agreement-option" type="checkbox" name="source_payment_agreement_ids[]" id="queue-source-payment-agreement-<?= $agreementId ?>" value="<?= $agreementId ?>" <?= in_array($agreementId, $sourcePaymentAgreementIds ?? [], true) ? 'checked' : '' ?>>
+                                <label class="form-check-label" for="queue-source-payment-agreement-<?= $agreementId ?>"><?= Security::e((string) $agreement['Title']) ?></label>
+                            </div>
+                        <?php endforeach; ?>
+                        <?php if (empty($paymentAgreements)): ?><span class="text-muted">توافق پرداختی در دسترس نیست.</span><?php endif; ?>
+                    </div>
+                </div>
+                <div class="form-text">می‌توانید یک یا چند توافق را انتخاب کنید. کالاهایی نمایش داده می‌شوند که برای حداقل یکی از توافق‌های انتخاب‌شده سابقه ثبت داشته باشند. بدون انتخاب، آخرین قیمت از همه توافق‌ها مبنا خواهد بود.</div>
             </div>
             <div class="col-auto">
                 <button type="submit" class="btn btn-outline-primary">اعمال فیلتر</button>
