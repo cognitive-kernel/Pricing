@@ -239,16 +239,16 @@ final class PriceController
         PermissionService::require(Auth::userId(), 'prices.view');
 
         $pdo = Database::connection();
-        $lists = $pdo->query('SELECT id, listcode, listname FROM dbo.SupplierLIST ORDER BY listname')->fetchAll(PDO::FETCH_ASSOC);
+        $lists = RahkaranPriceService::instance()->entityGroups(2217);
         $selectedCode = trim((string) ($_GET['code'] ?? ''));
         $selectedListName = '';
         foreach ($lists as $listOption) {
-            if (trim((string) ($listOption['listcode'] ?? '')) === $selectedCode) {
-                $selectedListName = (string) ($listOption['listname'] ?? '');
+            if (trim((string) ($listOption['EntityGroupID'] ?? '')) === $selectedCode) {
+                $selectedListName = (string) ($listOption['Name'] ?? '');
                 break;
             }
         }
-        $validCodes = array_map(static fn(array $row): string => trim((string) ($row['listcode'] ?? '')), $lists);
+        $validCodes = array_map(static fn(array $row): string => trim((string) ($row['EntityGroupID'] ?? '')), $lists);
         $members = [];
         $loadError = '';
         $paymentAgreements = [];
@@ -615,13 +615,21 @@ final class PriceController
             http_response_code(422);
             exit('لیست، حداقل یک توافق پرداخت و اقلام معتبر الزامی است.');
         }
-        $listQuery = $pdo->prepare('SELECT COUNT(*) FROM dbo.SupplierLIST WHERE listcode=:code AND listname=:name');
-        $listQuery->execute(['code' => $listCode, 'name' => $listName]);
-        if ((int) $listQuery->fetchColumn() < 1) {
+        $service = RahkaranPriceService::instance();
+        $validList = false;
+        foreach ($service->entityGroups(2217) as $listOption) {
+            if (
+                trim((string) ($listOption['EntityGroupID'] ?? '')) === $listCode
+                && trim((string) ($listOption['Name'] ?? '')) === $listName
+            ) {
+                $validList = true;
+                break;
+            }
+        }
+        if (!$validList) {
             http_response_code(422);
             exit('لیست انتخاب‌شده معتبر نیست.');
         }
-        $service = RahkaranPriceService::instance();
         $validAgreementIds = array_fill_keys(array_map(static fn(array $agreement): int => (int) ($agreement['PaymentAgreementID'] ?? 0), $service->paymentAgreements()), true);
         foreach ($agreementIds as $agreementId) {
             if (!isset($validAgreementIds[$agreementId])) {
