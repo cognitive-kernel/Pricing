@@ -2,7 +2,8 @@
 <h4 class="mb-3">شرکتی</h4>
 <div class="card card-body">
     <label for="company-list" class="form-label">انتخاب شرکت</label>
-    <form method="get" action="/pricing/public/products/bulk" data-auto-submit-on-change>
+    <form method="post" action="/pricing/public/products/bulk/select" data-auto-submit-on-change>
+        <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
         <select id="company-list" name="code" class="form-select" data-searchable-loaded-select data-search-placeholder="جستجوی نام شرکت...">
             <option value="">یک شرکت انتخاب کنید</option>
             <?php foreach ($companies as $company): ?>
