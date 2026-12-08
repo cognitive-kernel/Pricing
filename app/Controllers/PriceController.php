@@ -599,6 +599,16 @@ final class PriceController
         Auth::requireLogin();
         PermissionService::require(Auth::userId(), 'prices.edit');
         Security::verifyCsrf();
+        $isAjax = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
+        $fail = static function (string $message, string $field = 'form') use ($isAjax): void {
+            http_response_code(422);
+            if ($isAjax) {
+                header('Content-Type: application/json; charset=UTF-8');
+                echo json_encode(['success' => false, 'message' => $message, 'field' => $field], JSON_UNESCAPED_UNICODE);
+                return;
+            }
+            exit($message);
+        };
         $pdo = Database::connection();
         $listCode = trim((string) ($_POST['list_code'] ?? ''));
         $listName = trim((string) ($_POST['list_name'] ?? ''));
@@ -608,12 +618,10 @@ final class PriceController
         $firstValue = (float) ($_POST['first_value'] ?? 0);
         $secondValue = (float) ($_POST['second_value'] ?? 0);
         if (!in_array($firstAdjustment, ['increase', 'decrease'], true) || $firstValue < 0 || $secondValue < 0) {
-            http_response_code(422);
-            exit('درصدهای تنظیم قیمت نامعتبر است.');
+            $fail('درصدهای تنظیم قیمت نامعتبر است.', 'adjustment'); return;
         }
         if ($listCode === '' || $listName === '' || !$agreementIds || !is_array($items)) {
-            http_response_code(422);
-            exit('لیست، حداقل یک توافق پرداخت و اقلام معتبر الزامی است.');
+            $fail('لیست، حداقل یک توافق پرداخت و اقلام معتبر الزامی است.', 'selection'); return;
         }
         $service = RahkaranPriceService::instance();
         $validList = false;
@@ -627,14 +635,12 @@ final class PriceController
             }
         }
         if (!$validList) {
-            http_response_code(422);
-            exit('لیست انتخاب‌شده معتبر نیست.');
+            $fail('لیست انتخاب‌شده معتبر نیست.', 'list'); return;
         }
         $validAgreementIds = array_fill_keys(array_map(static fn(array $agreement): int => (int) ($agreement['PaymentAgreementID'] ?? 0), $service->paymentAgreements()), true);
         foreach ($agreementIds as $agreementId) {
             if (!isset($validAgreementIds[$agreementId])) {
-                http_response_code(422);
-                exit('یکی از توافق‌های پرداخت انتخاب‌شده معتبر نیست.');
+                $fail('یکی از توافق‌های پرداخت انتخاب‌شده معتبر نیست.', 'agreement'); return;
             }
         }
         $insert = $pdo->prepare('INSERT INTO dbo.ProductPriceMonitor(ProductCode,InquiryDate,Source,Price,UnitID,PaymentAgreementID,discountperc,grossprice,opration,netamount,payagrementperc,userid,isexported,Approved,BasedOnPriceMonitorID,CreatedDate) VALUES(:code,:date,:source,:price,:unit,:agreement,:discount,:gross,:operation,:net,:agreement_percent,:userid,0,0,:based_on_monitor_id,GETDATE())');
@@ -650,8 +656,7 @@ final class PriceController
                 $validateBase->execute(['id' => $baseMonitorId]);
                 $baseProductCode = $validateBase->fetchColumn();
                 if ($baseProductCode === false || trim((string) $baseProductCode) !== $code) {
-                    http_response_code(422);
-                    exit('قیمت مبنای انتخاب‌شده برای این کالا معتبر نیست.');
+                    $fail('قیمت مبنای انتخاب‌شده برای این کالا معتبر نیست.', 'items'); return;
                 }
             }
             $priceText = str_replace(',', '', trim((string) ($item['price'] ?? '')));
@@ -659,20 +664,18 @@ final class PriceController
             if ($priceText === '' || (is_numeric($priceText) && (float) $priceText == 0.0)) continue;
             $dateText = trim((string) ($item['inquiry_date'] ?? ''));
             if ($code === '' || !is_numeric($priceText) || (float) $priceText < 0 || $dateText === '') {
-                http_response_code(422);
-                exit('قیمت و تاریخ رصد برای هر کالای انتخاب‌شده الزامی است.');
+                $fail('قیمت و تاریخ رصد برای هر کالای انتخاب‌شده الزامی است.', 'items'); return;
             }
             try { $date = Jalali::toGregorian($dateText); }
-            catch (\Throwable $e) { http_response_code(422); exit('تاریخ رصد نامعتبر است.'); }
+            catch (\Throwable $e) { $fail('تاریخ رصد نامعتبر است.', 'items'); return; }
             $unitId = $service->unitIdByCode($code);
-            if ($unitId === null) { http_response_code(422); exit('واحد کالا در راهکاران پیدا نشد: ' . Security::e($code)); }
+            if ($unitId === null) { $fail('واحد کالا در راهکاران پیدا نشد: ' . $code, 'items'); return; }
             $price = round((float) $priceText, 2);
             $discount = (float) ($item['discount_percent'] ?? 0);
             $agreementPercent = (float) ($item['agreement_percent'] ?? 0);
             $operation = (string) ($item['operation'] ?? '1');
             if ($discount < 0 || $discount > 100 || $agreementPercent < 0 || !in_array($operation, ['0','1'], true)) {
-                http_response_code(422);
-                exit('درصد تخفیف یا عملیات نامعتبر است.');
+                $fail('درصد تخفیف یا عملیات نامعتبر است.', 'items'); return;
             }
             $stageOneFactor = $firstValue / 100;
             $stageOnePrice = $firstAdjustment === 'decrease'
@@ -690,8 +693,9 @@ final class PriceController
             }
             $saved++;
         }
-        if ($saved < 1) { http_response_code(422); exit('حداقل یک کالا را انتخاب کنید.'); }
+        if ($saved < 1) { $fail('حداقل یک کالا را انتخاب کنید.', 'items'); return; }
         AuditService::log(Auth::userId(), 'price.monitor.queue.create', 'ProductPriceMonitor', $listCode, null, ['list_code'=>$listCode,'count'=>$saved]);
+        if ($isAjax) { header('Content-Type: application/json; charset=UTF-8'); echo json_encode(['success' => true, 'message' => $saved . ' کالا ثبت شد.', 'saved' => $saved], JSON_UNESCAPED_UNICODE); return; }
         Security::redirect('/prices/queue?code=' . rawurlencode($listCode) . '&saved=' . $saved);
     }
 
