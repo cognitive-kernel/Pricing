@@ -31,6 +31,36 @@ $(function(){
     }
   });
 
+  function initQueueSaveInline(){
+    const form=document.getElementById('queue-price-form');
+    if(!form||form._queueInlineBound)return;
+    form._queueInlineBound=true;
+    const message=document.getElementById('queue-save-message');
+    const clearErrors=()=>form.querySelectorAll('.is-invalid').forEach(el=>el.classList.remove('is-invalid'));
+    form.addEventListener('input',event=>{if(event.target.matches('input,select,textarea'))event.target.classList.remove('is-invalid');});
+    form.addEventListener('change',event=>{if(event.target.matches('input,select,textarea'))event.target.classList.remove('is-invalid');});
+    form.addEventListener('submit',async event=>{
+      event.preventDefault();clearErrors();
+      const button=event.submitter||form.querySelector('[type="submit"]');
+      if(message){message.className='px-3 pb-3 text-muted';message.textContent='در حال بررسی و ثبت اطلاعات...';}
+      if(button)button.disabled=true;
+      try{
+        const response=await fetch(form.action,{method:'POST',body:new FormData(form),headers:{'X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'});
+        const result=await response.json();
+        if(!response.ok||!result.success){
+          const field=result.field||'form';
+          if(field==='list'||field==='selection')document.getElementById('list-selection-search')?.classList.add('is-invalid');
+          else if(field==='agreement')document.getElementById('queue-payment-agreement-options')?.classList.add('is-invalid');
+          else if(field==='adjustment')form.querySelector('#first-value')?.classList.add('is-invalid');
+          else if(field==='items')form.querySelectorAll('.queue-price-row input:not([type="hidden"])').forEach(el=>{if(el.closest('tr')?.querySelector('.queue-item-select')?.checked)el.classList.add('is-invalid');});
+          throw new Error(result.message||'اطلاعات ارسالی معتبر نیست.');
+        }
+        if(message){message.className='px-3 pb-3 text-success';message.textContent=result.message||'ثبت با موفقیت انجام شد.';}
+        form.querySelectorAll('.queue-item-select:checked').forEach(box=>box.closest('tr')?.classList.add('table-success'));
+      }catch(error){if(message){message.className='px-3 pb-3 text-danger';message.textContent=error.message||'خطا در ثبت اطلاعات.';}}
+      finally{if(button)button.disabled=false;}
+    });
+  }
   function initQueuePricePreview(){
     const table=document.getElementById('queue-items-table');
     if(!table) return;
@@ -114,6 +144,7 @@ $(function(){
   }
 
   initQueuePricePreview();
+  initQueueSaveInline();
   const WEEKDAYS=['ش','ی','د','س','چ','پ','ج'];
   function div(a,b){return Math.floor(a/b);}
   function mod(a,b){return ((a%b)+b)%b;}
@@ -324,7 +355,9 @@ $(function(){
     input.addEventListener('input',filter);
     filter();
   }
-  function initCompanyBulkSave(){const form=document.getElementById('company-bulk-price-form');const table=document.getElementById('company-items-table');if(!form||!table||form._companyBulkBound)return;form._companyBulkBound=true;const selectAll=document.getElementById('company-select-all');const rows=Array.from(table.querySelectorAll('tbody .company-item-row'));function syncMaster(){if(!selectAll)return;const boxes=rows.map(row=>row.querySelector('.company-item-select')).filter(Boolean);selectAll.checked=boxes.length>0&&boxes.every(box=>box.checked);selectAll.indeterminate=boxes.some(box=>box.checked)&&!selectAll.checked;}if(selectAll)selectAll.addEventListener('change',function(){rows.forEach(row=>{const box=row.querySelector('.company-item-select');if(box)box.checked=selectAll.checked;});selectAll.indeterminate=false;});table.addEventListener('change',function(event){if(event.target.classList.contains('company-item-select'))syncMaster();});form.addEventListener('submit',async function(event){event.preventDefault();const selected=rows.filter(row=>row.querySelector('.company-item-select')?.checked);const agreements=Array.from(form.querySelectorAll('.company-payment-agreement-option:checked')).map(box=>box.value);const message=document.getElementById('company-bulk-message');const button=document.getElementById('company-bulk-save');if(!selected.length){message.textContent='حداقل یک کالا را انتخاب کنید.';return;}if(!agreements.length){form.querySelector('.company-payment-agreement-option')?.focus();message.textContent='حداقل یک توافق پرداخت را انتخاب کنید.';return;}const items={};for(const row of selected){const price=row.querySelector('.company-final-price');const amount=window.PriceNumberFormat?window.PriceNumberFormat.normalize(price?.value||''):(price?.value||'').trim();if(!amount||!Number.isFinite(Number(amount))||Number(amount)<=0){price?.focus();message.textContent='برای کالای '+row.dataset.productCode+' مبلغ معتبر وارد کنید.';return;}items[row.dataset.productCode]=amount;}const body=new URLSearchParams({_csrf:document.getElementById('company-row-csrf')?.value||'',company_code:document.getElementById('company-row-code')?.value||''});agreements.forEach(id=>body.append('payment_agreement_ids[]',id));Object.entries(items).forEach(([code,price])=>body.append('items['+code+']',price));button.disabled=true;message.textContent='در حال ثبت '+selected.length+' کالا برای '+agreements.length+' توافق پرداخت…';try{const response=await fetch('/pricing/public/products/bulk-save-row',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','X-Requested-With':'XMLHttpRequest'},body:body.toString(),credentials:'same-origin'});const result=await response.json();if(!response.ok||!result.success)throw new Error(result.message||'ثبت گروهی انجام نشد.');selected.forEach(row=>row.classList.add('table-success'));message.textContent=result.product_count+' کالا با '+result.agreement_count+' توافق پرداخت ثبت شد ('+result.insert_count+' ثبت).';}catch(error){message.textContent=error.message||'خطا در ثبت گروهی';}finally{button.disabled=false;}});}
+  function initCompanyBulkSave(){const form=document.getElementById('company-bulk-price-form');const table=document.getElementById('company-items-table');if(!form||!table||form._companyBulkBound)return;form._companyBulkBound=true;const selectAll=document.getElementById('company-select-all');const rows=Array.from(table.querySelectorAll('tbody .company-item-row'));function syncMaster(){if(!selectAll)return;const boxes=rows.map(row=>row.querySelector('.company-item-select')).filter(Boolean);selectAll.checked=boxes.length>0&&boxes.every(box=>box.checked);selectAll.indeterminate=boxes.some(box=>box.checked)&&!selectAll.checked;}if(selectAll)selectAll.addEventListener('change',function(){rows.forEach(row=>{const box=row.querySelector('.company-item-select');if(box)box.checked=selectAll.checked;});selectAll.indeterminate=false;});table.addEventListener('change',function(event){if(event.target.classList.contains('company-item-select'))syncMaster();});form.addEventListener('submit',async function(event){event.preventDefault();const selected=rows.filter(row=>row.querySelector('.company-item-select')?.checked);const agreements=Array.from(form.querySelectorAll('.company-payment-agreement-option:checked')).map(box=>box.value);const message=document.getElementById('company-bulk-message');const button=document.getElementById('company-bulk-save');if(!selected.length){selectAll?.classList.add('is-invalid');message.className='small text-danger';message.textContent='حداقل یک کالا را انتخاب کنید.';return;}if(!agreements.length){document.getElementById('company-payment-agreement-options')?.classList.add('is-invalid');form.querySelector('.company-payment-agreement-option')?.focus();message.className='small text-danger';message.textContent='حداقل یک توافق پرداخت را انتخاب کنید.';return;}const items={};for(const row of selected){const price=row.querySelector('.company-final-price');const amount=window.PriceNumberFormat?window.PriceNumberFormat.normalize(price?.value||''):(price?.value||'').trim();if(!amount||!Number.isFinite(Number(amount))||Number(amount)<=0){price?.classList.add('is-invalid');price?.focus();message.className='small text-danger';message.textContent='برای کالای '+row.dataset.productCode+' مبلغ معتبر وارد کنید.';return;}items[row.dataset.productCode]=amount;}const body=new URLSearchParams({_csrf:document.getElementById('company-row-csrf')?.value||'',company_code:document.getElementById('company-row-code')?.value||''});agreements.forEach(id=>body.append('payment_agreement_ids[]',id));Object.entries(items).forEach(([code,price])=>body.append('items['+code+']',price));button.disabled=true;message.textContent='در حال ثبت '+selected.length+' کالا برای '+agreements.length+' توافق پرداخت…';try{const response=await fetch('/pricing/public/products/bulk-save-row',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','X-Requested-With':'XMLHttpRequest'},body:body.toString(),credentials:'same-origin'});const result=await response.json();if(!response.ok||!result.success)throw new Error(result.message||'ثبت گروهی انجام نشد.');selected.forEach(row=>row.classList.add('table-success'));message.textContent=result.product_count+' کالا با '+result.agreement_count+' توافق پرداخت ثبت شد ('+result.insert_count+' ثبت).';}catch(error){const text=error.message||'خطا در ثبت گروهی';message.textContent=text;message.className='small text-danger';const companySearch=document.getElementById('company-list-search');const agreementBox=document.getElementById('company-payment-agreement-options');if(text.includes('شرکت')||text.includes('نامعتبر'))companySearch?.classList.add('is-invalid');else if(text.includes('توافق'))agreementBox?.classList.add('is-invalid');else{const invalidRow=selected.find(row=>{const price=row.querySelector('.company-final-price');const amount=window.PriceNumberFormat?window.PriceNumberFormat.normalize(price?.value||''):(price?.value||'').trim();return !amount||!Number.isFinite(Number(amount))||Number(amount)<=0;});invalidRow?.querySelector('.company-final-price')?.classList.add('is-invalid');}}finally{button.disabled=false;}});}
+  document.addEventListener('change',function(event){if(event.target.matches('.company-payment-agreement-option'))document.getElementById('company-payment-agreement-options')?.classList.remove('is-invalid');if(event.target.matches('.company-item-select'))document.getElementById('company-select-all')?.classList.remove('is-invalid');});
+  document.addEventListener('input',function(event){if(event.target.matches('.company-final-price'))event.target.classList.remove('is-invalid');});
   initLoadedOptionSearch();initPaymentAgreementDropdowns();initCompanyItemsSearch();initCompanyBulkSave();initPriceActionRows();initPriceForm();
 
   function initPriceApprovals(){
