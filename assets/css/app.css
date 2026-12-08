@@ -9,3 +9,5 @@ body{background:#f5f6f8}.table-wrap{overflow:visible}.table-wrap .table{width:10
 .loaded-select-search-menu .dropdown-item{white-space:normal;border-radius:.25rem}
 .loaded-select-search-menu .dropdown-item.active{background:#0d6efd;color:#fff}
 .loaded-select-search-error[hidden]{display:none}
+
+.loaded-select-search .form-control.is-invalid{border-color:#dc3545!important;background-color:#fff5f5!important}.payment-agreement-dropdown.is-invalid{border:1px solid #dc3545;border-radius:.375rem;padding:.25rem;background:#fff5f5}.queue-price-row .is-invalid,.company-item-row .is-invalid{border-color:#dc3545!important;background-color:#fff5f5!important}
