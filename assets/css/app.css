@@ -3,3 +3,9 @@ body{background:#f5f6f8}.table-wrap{overflow:visible}.table-wrap .table{width:10
 
 #queue-items-table tbody tr:nth-child(odd)>td{background-color:#ffffff!important}
 #queue-items-table tbody tr:nth-child(even)>td{background-color:#e8f5e9!important}
+
+.loaded-select-search-menu{position:absolute;top:100%;right:0;left:0;z-index:1060;max-height:280px;overflow-y:auto;background:#fff;border:1px solid #ced4da;border-radius:.375rem;box-shadow:0 .35rem .9rem rgba(0,0,0,.12);padding:.25rem}
+.loaded-select-search-menu[hidden]{display:none}
+.loaded-select-search-menu .dropdown-item{white-space:normal;border-radius:.25rem}
+.loaded-select-search-menu .dropdown-item.active{background:#0d6efd;color:#fff}
+.loaded-select-search-error[hidden]{display:none}
