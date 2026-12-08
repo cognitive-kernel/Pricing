@@ -233,6 +233,30 @@ final class PriceController
         View::render('prices/index', $data);
     }
 
+    public function selectQueueList(): void
+    {
+        Auth::requireLogin();
+        PermissionService::require(Auth::userId(), 'prices.view');
+        Security::verifyCsrf();
+        $code = trim((string) ($_POST['code'] ?? ''));
+        $validCodes = array_map(static fn(array $row): string => trim((string) ($row['EntityGroupID'] ?? '')), RahkaranPriceService::instance()->entityGroups(2217));
+        $_SESSION['pricing_queue_selected_code'] = $code !== '' && in_array($code, $validCodes, true) ? $code : '';
+        $_SESSION['pricing_queue_source_agreement_ids'] = [];
+        $_SESSION['pricing_queue_saved_count'] = 0;
+        Security::redirect('/prices/queue');
+    }
+
+    public function filterQueueSourceAgreements(): void
+    {
+        Auth::requireLogin();
+        PermissionService::require(Auth::userId(), 'prices.view');
+        Security::verifyCsrf();
+        $requested = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['source_payment_agreement_ids'] ?? [])), static fn(int $id): bool => $id > 0)));
+        $validIds = array_fill_keys(array_map(static fn(array $row): int => (int) ($row['PaymentAgreementID'] ?? 0), RahkaranPriceService::instance()->paymentAgreements()), true);
+        $_SESSION['pricing_queue_source_agreement_ids'] = array_values(array_filter($requested, static fn(int $id): bool => isset($validIds[$id])));
+        Security::redirect('/prices/queue');
+    }
+
     public function queue(): void
     {
         Auth::requireLogin();
@@ -240,7 +264,7 @@ final class PriceController
 
         $pdo = Database::connection();
         $lists = RahkaranPriceService::instance()->entityGroups(2217);
-        $selectedCode = trim((string) ($_GET['code'] ?? ''));
+        $selectedCode = trim((string) ($_SESSION['pricing_queue_selected_code'] ?? ''));
         $selectedListName = '';
         foreach ($lists as $listOption) {
             if (trim((string) ($listOption['EntityGroupID'] ?? '')) === $selectedCode) {
@@ -263,7 +287,7 @@ final class PriceController
             $secondAdjustment = 'increase';
         }
         $selectedPaymentAgreementId = max(0, (int) ($_GET['payment_agreement_id'] ?? 0));
-        $sourcePaymentAgreementId = max(0, (int) ($_GET['source_payment_agreement_id'] ?? 0));
+        $sourcePaymentAgreementIds = array_values(array_unique(array_filter(array_map('intval', (array) ($_SESSION['pricing_queue_source_agreement_ids'] ?? [])), static fn(int $id): bool => $id > 0)));
 
         if ($selectedCode !== '' && in_array($selectedCode, $validCodes, true)) {
             try {
@@ -281,7 +305,7 @@ final class PriceController
                     $expertsByCode = $service->expertsByCodes($codes);
 
                     $in = implode(',', array_fill(0, count($codes), '?'));
-                    $agreementFilterSql = $sourcePaymentAgreementId > 0 ? ' AND PaymentAgreementID = ?' : '';
+                    $agreementFilterSql = $sourcePaymentAgreementIds ? ' AND PaymentAgreementID IN (' . implode(',', array_fill(0, count($sourcePaymentAgreementIds), '?')) . ')' : '';
                     $marketQuery = $pdo->prepare(
                         'SELECT PriceMonitorID, ProductCode, InquiryDate, Source, Price, netamount, PaymentAgreementID
                          FROM (
@@ -296,8 +320,8 @@ final class PriceController
                          WHERE rn = 1'
                     );
                     $marketParams = $codes;
-                    if ($sourcePaymentAgreementId > 0) {
-                        $marketParams[] = $sourcePaymentAgreementId;
+                    if ($sourcePaymentAgreementIds) {
+                        $marketParams = array_merge($marketParams, $sourcePaymentAgreementIds);
                     }
                     $marketQuery->execute($marketParams);
                     $marketByCode = [];
@@ -305,7 +329,7 @@ final class PriceController
                         $marketByCode[trim((string) $marketRow['ProductCode'])] = $marketRow;
                     }
 
-                    if ($sourcePaymentAgreementId > 0) {
+                    if ($sourcePaymentAgreementIds) {
                         // When filtering by a historical agreement, list only products
                         // with a prior record for that agreement, using the latest one.
                         $members = array_values(array_filter(
@@ -320,7 +344,7 @@ final class PriceController
                         $member['secondcode'] = (string) ($rahkaranRow['secondcode'] ?? '');
                         $member['expert'] = (string) ($expertsByCode[$code] ?? '');
 
-                        if ($sourcePaymentAgreementId > 0) {
+                        if ($sourcePaymentAgreementIds) {
                             $marketRow = $marketByCode[$code];
                             $marketDate = $marketRow['InquiryDate'] ?? null;
                             if ($marketDate instanceof \DateTimeInterface) {
@@ -393,6 +417,8 @@ final class PriceController
             $selectedCode = '';
         }
 
+        $savedCount = (int) ($_SESSION['pricing_queue_saved_count'] ?? 0);
+        unset($_SESSION['pricing_queue_saved_count']);
         View::render('prices/queue', compact(
             'lists',
             'selectedCode',
@@ -401,11 +427,12 @@ final class PriceController
             'loadError',
             'paymentAgreements',
             'selectedPaymentAgreementId',
-            'sourcePaymentAgreementId',
+            'sourcePaymentAgreementIds',
             'firstAdjustment',
             'firstValue',
             'secondAdjustment',
-            'secondValue'
+            'secondValue',
+            'savedCount'
         ));
     }
 
@@ -701,7 +728,9 @@ final class PriceController
         $pdo->commit();
         AuditService::log(Auth::userId(), 'price.monitor.queue.create', 'ProductPriceMonitor', $listCode, null, ['list_code'=>$listCode,'count'=>$saved]);
         if ($isAjax) { header('Content-Type: application/json; charset=UTF-8'); echo json_encode(['success' => true, 'message' => $saved . ' کالا ثبت شد.', 'saved' => $saved], JSON_UNESCAPED_UNICODE); return; }
-        Security::redirect('/prices/queue?code=' . rawurlencode($listCode) . '&saved=' . $saved);
+        $_SESSION['pricing_queue_selected_code'] = $listCode;
+        $_SESSION['pricing_queue_saved_count'] = $saved;
+        Security::redirect('/prices/queue');
     }
 
     public function save(?int $id = null): void
