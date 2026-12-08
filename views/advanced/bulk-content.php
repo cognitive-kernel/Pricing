@@ -3,7 +3,7 @@
 <div class="card card-body">
     <label for="company-list" class="form-label">انتخاب شرکت</label>
     <form method="get" action="/pricing/public/products/bulk" data-auto-submit-on-change>
-        <select id="company-list" name="code" class="form-select">
+        <select id="company-list" name="code" class="form-select" data-searchable-loaded-select data-search-placeholder="جستجوی نام شرکت...">
             <option value="">یک شرکت انتخاب کنید</option>
             <?php foreach ($companies as $company): ?>
                 <option value="<?= Security::e((string) $company['listcode']) ?>" <?= $selectedCode === trim((string) $company['listcode']) ? 'selected' : '' ?>><?= Security::e($company['listname']) ?></option>

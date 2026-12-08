@@ -3,7 +3,7 @@
 <div class="card card-body mb-3">
     <label for="list-selection" class="form-label">انتخاب لیست</label>
     <form method="get" action="/pricing/public/prices/queue" data-auto-submit-on-change>
-        <select id="list-selection" name="code" class="form-select">
+        <select id="list-selection" name="code" class="form-select" data-searchable-loaded-select data-search-placeholder="جستجوی نام لیست...">
             <option value="">یک لیست انتخاب کنید</option>
             <?php foreach ($lists as $list): ?>
                 <option value="<?= Security::e((string) $list['listcode']) ?>" <?= $selectedCode === trim((string) $list['listcode']) ? 'selected' : '' ?>><?= Security::e($list['listname']) ?></option>

@@ -163,6 +163,146 @@ $(function(){
       updateSummary();
     });
   }
+  function initLoadedOptionSearch(){
+    document.querySelectorAll('select[data-searchable-loaded-select]').forEach(function(select){
+      if(select._loadedOptionSearchBound)return;
+      select._loadedOptionSearchBound=true;
+      const form=select.form;
+      const options=Array.from(select.options).filter(function(option){return option.value!=='';}).map(function(option){return {value:option.value,label:option.textContent.trim()};});
+      const wrapper=document.createElement('div');
+      wrapper.className='loaded-select-search position-relative';
+      const input=document.createElement('input');
+      input.type='search';
+      input.id=select.id+'-search';
+      input.className='form-control';
+      input.autocomplete='off';
+      input.placeholder=select.dataset.searchPlaceholder||'برای جستجو تایپ کنید...';
+      input.setAttribute('role','combobox');
+      input.setAttribute('aria-autocomplete','list');
+      input.setAttribute('aria-expanded','false');
+      input.setAttribute('aria-controls',select.id+'-options');
+      const menu=document.createElement('div');
+      menu.id=select.id+'-options';
+      menu.className='loaded-select-search-menu';
+      menu.setAttribute('role','listbox');
+      menu.hidden=true;
+      const feedback=document.createElement('div');
+      feedback.className='loaded-select-search-error text-danger small mt-1';
+      feedback.setAttribute('role','alert');
+      feedback.hidden=true;
+      wrapper.append(input,menu,feedback);
+      select.insertAdjacentElement('afterend',wrapper);
+      select.hidden=true;
+      const label=Array.from(document.querySelectorAll('label[for]')).find(function(item){return item.htmlFor===select.id;});
+      if(label)label.htmlFor=input.id;
+      let visibleOptions=[];
+      let activeIndex=-1;
+      function normalize(value){
+        return String(value||'').toLocaleLowerCase('fa')
+          .replace(/[يى]/g,'ی').replace(/[ك]/g,'ک')
+          .replace(/[\u200c\u200f\u200e]/g,'')
+          .replace(/\s+/g,' ').trim();
+      }
+      function closeMenu(){
+        menu.hidden=true;
+        input.setAttribute('aria-expanded','false');
+        activeIndex=-1;
+      }
+      function showError(message){
+        feedback.textContent=message;
+        feedback.hidden=!message;
+        input.classList.toggle('is-invalid',!!message);
+        input.setAttribute('aria-invalid',message?'true':'false');
+      }
+      function choose(option){
+        if(!option)return;
+        select.value=option.value;
+        input.value=option.label;
+        showError('');
+        closeMenu();
+        select.dispatchEvent(new Event('change',{bubbles:true}));
+      }
+      function highlight(){
+        const items=Array.from(menu.querySelectorAll('[role="option"]'));
+        items.forEach(function(item,index){
+          item.classList.toggle('active',index===activeIndex);
+          item.setAttribute('aria-selected',index===activeIndex?'true':'false');
+        });
+        if(items[activeIndex])items[activeIndex].scrollIntoView({block:'nearest'});
+      }
+      function render(){
+        const query=normalize(input.value);
+        visibleOptions=options.filter(function(option){return !query||normalize(option.label).includes(query);});
+        menu.replaceChildren();
+        activeIndex=-1;
+        if(!visibleOptions.length){
+          const empty=document.createElement('div');
+          empty.className='dropdown-item-text text-muted small';
+          empty.textContent='موردی مطابق عبارت جستجو پیدا نشد.';
+          menu.appendChild(empty);
+        }else{
+          visibleOptions.forEach(function(option,index){
+            const item=document.createElement('button');
+            item.type='button';
+            item.className='dropdown-item text-start';
+            item.setAttribute('role','option');
+            item.setAttribute('aria-selected','false');
+            item.textContent=option.label;
+            item.addEventListener('mousedown',function(event){event.preventDefault();});
+            item.addEventListener('click',function(){choose(option);});
+            menu.appendChild(item);
+          });
+        }
+        menu.hidden=false;
+        input.setAttribute('aria-expanded','true');
+      }
+      input.addEventListener('focus',render);
+      input.addEventListener('input',function(){
+        select.value='';
+        showError('');
+        render();
+      });
+      input.addEventListener('keydown',function(event){
+        if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+          event.preventDefault();
+          if(menu.hidden)render();
+          if(visibleOptions.length){
+            const delta=event.key==='ArrowDown'?1:-1;
+            activeIndex=(activeIndex+delta+visibleOptions.length)%visibleOptions.length;
+            highlight();
+          }
+        }else if(event.key==='Enter'){
+          if(menu.hidden)return;
+          event.preventDefault();
+          if(activeIndex>=0){choose(visibleOptions[activeIndex]);return;}
+          const query=normalize(input.value);
+          const exact=options.filter(function(option){return normalize(option.label)===query;});
+          if(exact.length===1){choose(exact[0]);return;}
+          showError(exact.length>1?'چند گزینه با این نام وجود دارد؛ لطفاً مورد صحیح را از فهرست انتخاب کنید.':'لطفاً یکی از گزینه‌های موجود در فهرست را انتخاب کنید.');
+        }else if(event.key==='Escape'){
+          closeMenu();
+        }
+      });
+      document.addEventListener('click',function(event){
+        if(!wrapper.contains(event.target))closeMenu();
+      });
+      if(select.value){
+        const selected=options.find(function(option){return option.value===select.value;});
+        if(selected)input.value=selected.label;
+      }
+      if(form){
+        form.addEventListener('submit',function(event){
+          const selected=options.find(function(option){return option.value===select.value;});
+          if(!selected||normalize(input.value)!==normalize(selected.label)){
+            event.preventDefault();
+            select.value='';
+            showError('نام واردشده معتبر نیست؛ لطفاً شرکت یا لیست موردنظر را از گزینه‌های پیشنهادی انتخاب کنید.');
+            input.focus();
+          }
+        });
+      }
+    });
+  }
   function initCompanyItemsSearch(){
     const input=document.getElementById('company-items-search');
     const table=document.getElementById('company-items-table');
@@ -185,7 +325,7 @@ $(function(){
     filter();
   }
   function initCompanyBulkSave(){const form=document.getElementById('company-bulk-price-form');const table=document.getElementById('company-items-table');if(!form||!table||form._companyBulkBound)return;form._companyBulkBound=true;const selectAll=document.getElementById('company-select-all');const rows=Array.from(table.querySelectorAll('tbody .company-item-row'));function syncMaster(){if(!selectAll)return;const boxes=rows.map(row=>row.querySelector('.company-item-select')).filter(Boolean);selectAll.checked=boxes.length>0&&boxes.every(box=>box.checked);selectAll.indeterminate=boxes.some(box=>box.checked)&&!selectAll.checked;}if(selectAll)selectAll.addEventListener('change',function(){rows.forEach(row=>{const box=row.querySelector('.company-item-select');if(box)box.checked=selectAll.checked;});selectAll.indeterminate=false;});table.addEventListener('change',function(event){if(event.target.classList.contains('company-item-select'))syncMaster();});form.addEventListener('submit',async function(event){event.preventDefault();const selected=rows.filter(row=>row.querySelector('.company-item-select')?.checked);const agreements=Array.from(form.querySelectorAll('.company-payment-agreement-option:checked')).map(box=>box.value);const message=document.getElementById('company-bulk-message');const button=document.getElementById('company-bulk-save');if(!selected.length){message.textContent='حداقل یک کالا را انتخاب کنید.';return;}if(!agreements.length){form.querySelector('.company-payment-agreement-option')?.focus();message.textContent='حداقل یک توافق پرداخت را انتخاب کنید.';return;}const items={};for(const row of selected){const price=row.querySelector('.company-final-price');const amount=window.PriceNumberFormat?window.PriceNumberFormat.normalize(price?.value||''):(price?.value||'').trim();if(!amount||!Number.isFinite(Number(amount))||Number(amount)<=0){price?.focus();message.textContent='برای کالای '+row.dataset.productCode+' مبلغ معتبر وارد کنید.';return;}items[row.dataset.productCode]=amount;}const body=new URLSearchParams({_csrf:document.getElementById('company-row-csrf')?.value||'',company_code:document.getElementById('company-row-code')?.value||''});agreements.forEach(id=>body.append('payment_agreement_ids[]',id));Object.entries(items).forEach(([code,price])=>body.append('items['+code+']',price));button.disabled=true;message.textContent='در حال ثبت '+selected.length+' کالا برای '+agreements.length+' توافق پرداخت…';try{const response=await fetch('/pricing/public/products/bulk-save-row',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded;charset=UTF-8','X-Requested-With':'XMLHttpRequest'},body:body.toString(),credentials:'same-origin'});const result=await response.json();if(!response.ok||!result.success)throw new Error(result.message||'ثبت گروهی انجام نشد.');selected.forEach(row=>row.classList.add('table-success'));message.textContent=result.product_count+' کالا با '+result.agreement_count+' توافق پرداخت ثبت شد ('+result.insert_count+' ثبت).';}catch(error){message.textContent=error.message||'خطا در ثبت گروهی';}finally{button.disabled=false;}});}
-  initPaymentAgreementDropdowns();initCompanyItemsSearch();initCompanyBulkSave();initPriceActionRows();initPriceForm();
+  initLoadedOptionSearch();initPaymentAgreementDropdowns();initCompanyItemsSearch();initCompanyBulkSave();initPriceActionRows();initPriceForm();
 
   function initPriceApprovals(){
     const form=document.getElementById('approval-decision-form');
