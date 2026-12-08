@@ -149,5 +149,6 @@
         </div>
     </div>
         <div class="d-flex gap-2 p-3"><button type="submit" class="btn btn-primary">ثبت</button><a href="/pricing/public/prices/list" class="btn btn-secondary">انصراف</a></div>
+    <div id="queue-save-message" class="px-3 pb-3" role="alert" aria-live="polite"></div>
     </form>
 <?php endif; ?>
