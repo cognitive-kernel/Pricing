@@ -600,7 +600,10 @@ final class PriceController
         PermissionService::require(Auth::userId(), 'prices.edit');
         Security::verifyCsrf();
         $isAjax = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest';
-        $fail = static function (string $message, string $field = 'form') use ($isAjax): void {
+        $fail = static function (string $message, string $field = 'form') use ($isAjax, &$pdo): void {
+            if ($pdo instanceof PDO && $pdo->inTransaction()) {
+                $pdo->rollBack();
+            }
             http_response_code(422);
             if ($isAjax) {
                 header('Content-Type: application/json; charset=UTF-8');
@@ -646,6 +649,7 @@ final class PriceController
         $insert = $pdo->prepare('INSERT INTO dbo.ProductPriceMonitor(ProductCode,InquiryDate,Source,Price,UnitID,PaymentAgreementID,discountperc,grossprice,opration,netamount,payagrementperc,userid,isexported,Approved,BasedOnPriceMonitorID,CreatedDate) VALUES(:code,:date,:source,:price,:unit,:agreement,:discount,:gross,:operation,:net,:agreement_percent,:userid,0,0,:based_on_monitor_id,GETDATE())');
         $validateBase = $pdo->prepare('SELECT ProductCode FROM dbo.ProductPriceMonitor WHERE PriceMonitorID=:id');
         $saved = 0;
+        $pdo->beginTransaction();
         foreach ($items as $code => $item) {
             if (!is_array($item) || empty($item['selected'])) continue;
             // Do not create a monitoring record for products that had no source price when the queue loaded.
@@ -694,6 +698,7 @@ final class PriceController
             $saved++;
         }
         if ($saved < 1) { $fail('حداقل یک کالا را انتخاب کنید.', 'items'); return; }
+        $pdo->commit();
         AuditService::log(Auth::userId(), 'price.monitor.queue.create', 'ProductPriceMonitor', $listCode, null, ['list_code'=>$listCode,'count'=>$saved]);
         if ($isAjax) { header('Content-Type: application/json; charset=UTF-8'); echo json_encode(['success' => true, 'message' => $saved . ' کالا ثبت شد.', 'saved' => $saved], JSON_UNESCAPED_UNICODE); return; }
         Security::redirect('/prices/queue?code=' . rawurlencode($listCode) . '&saved=' . $saved);
