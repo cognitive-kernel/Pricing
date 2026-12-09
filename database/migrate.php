@@ -4,6 +4,8 @@ require dirname(__DIR__).'/app/bootstrap.php';
 use App\Core\Database;
 $pdo=Database::connection();
 $statements=[
+"IF OBJECT_ID('dbo.rahkaran_registration_rejections','U') IS NULL CREATE TABLE dbo.rahkaran_registration_rejections(price_monitor_id BIGINT NOT NULL PRIMARY KEY,rejected_by BIGINT NULL,rejected_at DATETIME2 NOT NULL CONSTRAINT DF_rahkaran_registration_rejections_at DEFAULT SYSDATETIME(),CONSTRAINT FK_rahkaran_registration_rejections_user FOREIGN KEY(rejected_by) REFERENCES dbo.users(id))",
+
 "IF OBJECT_ID('dbo.ProductPriceMonitor','U') IS NOT NULL AND COL_LENGTH('dbo.ProductPriceMonitor','BasedOnPriceMonitorID') IS NULL ALTER TABLE dbo.ProductPriceMonitor ADD BasedOnPriceMonitorID BIGINT NULL",
 "IF OBJECT_ID('dbo.ProductPriceMonitor','U') IS NOT NULL AND COL_LENGTH('dbo.ProductPriceMonitor','BasedOnPriceMonitorID') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM sys.indexes WHERE name='IX_ProductPriceMonitor_BasedOnPriceMonitorID' AND object_id=OBJECT_ID('dbo.ProductPriceMonitor')) CREATE INDEX IX_ProductPriceMonitor_BasedOnPriceMonitorID ON dbo.ProductPriceMonitor(BasedOnPriceMonitorID) WHERE BasedOnPriceMonitorID IS NOT NULL",
 "IF COL_LENGTH('dbo.products','min_sources') IS NULL ALTER TABLE dbo.products ADD min_sources TINYINT NOT NULL CONSTRAINT DF_products_min_sources DEFAULT 2",
