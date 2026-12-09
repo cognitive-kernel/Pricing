@@ -30,3 +30,5 @@ $(cat /tmp/bad.txt)"
           fi
       - name: Static smoke test
         run: php tests/static_smoke.php
+      - name: JavaScript interaction tests
+        run: node --test tests/*.test.js
