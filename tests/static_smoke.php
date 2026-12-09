@@ -10,5 +10,11 @@ foreach($matches as $m)if(!isset($controllerMethods[$m[1]][$m[2]]))$errors[]="Ro
 foreach(glob(__DIR__.'/../app/Controllers/*Controller.php') as $file){$src=file_get_contents($file);preg_match_all("/View::render\('([^']+)'/",$src,$views);foreach(array_unique($views[1]) as $view)if(!is_file(__DIR__.'/../views/'.$view.'.php'))$errors[]="Missing view wrapper: {$view}.php";}
 preg_match_all("/\[['\"]([^'\"]+)['\"],['\"]([^'\"]+)['\"],['\"]\/pricing\/public\/[^'\"]+['\"]\]/",file_get_contents(__DIR__.'/../views/layout.php'),$mm,PREG_SET_ORDER);
 foreach($mm as $m)if(!preg_match("/['\"]".preg_quote($m[1],'/')."['\"]\s*=>/",$seed))$errors[]="Menu permission not seeded: {$m[1]}";
+$rahkaranController=file_get_contents(__DIR__.'/../app/Controllers/RahkaranRegistrationController.php');
+$rahkaranRoutes=file_get_contents(__DIR__.'/../routes/web.php');
+$migration=file_get_contents(__DIR__.'/../database/migrate.php');
+if(strpos($rahkaranRoutes,'/rahkaran/registration/reject')===false)$errors[]='Missing Rahkaran rejection route';
+if(strpos($rahkaranController,'rahkaran_registration_rejections')===false)$errors[]='Missing persisted Rahkaran rejection handling';
+if(strpos($migration,'rahkaran_registration_rejections')===false)$errors[]='Missing Rahkaran rejection migration';
 if($errors){fwrite(STDERR,implode(PHP_EOL,$errors).PHP_EOL);exit(1);}
 echo "Static smoke test passed.".PHP_EOL;
