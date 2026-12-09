@@ -67,7 +67,7 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
                     <th>
                         <div class="d-flex flex-column align-items-center gap-1">
                             <span>انتخاب</span>
-                            <input class="form-check-input m-0" type="checkbox" id="select-all-registration-groups" aria-label="انتخاب یا لغو انتخاب همه گروه‌ها" <?= ($canRegister && $connectionStatus && $items) ? '' : 'disabled' ?>>
+                            <input class="form-check-input m-0" type="checkbox" id="select-all-registration-groups" aria-label="انتخاب یا لغو انتخاب همه گروه‌ها" onchange='const table=this.closest("table"); if(table){table.querySelectorAll("tbody input[type=checkbox][name=\"group_keys[]\"]:not(:disabled)").forEach((box)=>{box.checked=this.checked;});}' <?= ($canRegister && $connectionStatus && $items) ? '' : 'disabled' ?>>
                         </div>
                     </th><th>نوع</th><th>کد کالا</th><th>نام کالا</th><th>تاریخ استعلام</th><th>واحد راهکاران</th><th>شناسه‌های رصد</th><th>تعداد توافق</th>
                     <?php for ($i=0; $i<$maxAgreements; $i++): ?>
@@ -78,7 +78,7 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
             <tbody>
             <?php foreach ($items as $item): ?>
                 <tr>
-                    <td><input class="form-check-input" type="checkbox" name="group_keys[]" value="<?= Security::e(implode(',', array_column($item['rows'], 'id'))) ?>" aria-label="انتخاب گروه <?= Security::e($item['code']) ?>" <?= ($canRegister && $connectionStatus) ? '' : 'disabled' ?>></td>
+                    <td><input class="form-check-input" type="checkbox" name="group_keys[]" value="<?= Security::e(implode(',', array_column($item['rows'], 'id'))) ?>" aria-label="انتخاب گروه <?= Security::e($item['code']) ?>" onchange='const table=this.closest("table"); const master=table.querySelector("#select-all-registration-groups"); const boxes=Array.from(table.querySelectorAll("tbody input[type=checkbox][name=\"group_keys[]\"]:not(:disabled)")); const count=boxes.filter((box)=>box.checked).length; master.checked=boxes.length>0 && count===boxes.length; master.indeterminate=count>0 && count<boxes.length;' <?= ($canRegister && $connectionStatus) ? '' : 'disabled' ?>></td>
                     <td><span class="badge text-bg-<?= $item['type'] === 'queue' ? 'success' : ($item['type'] === 'bulk' ? 'primary' : 'secondary') ?>"><?= Security::e($item['type_title']) ?></span></td>
                     <td><?= Security::e($item['code']) ?></td>
                     <td><?= Security::e($item['name'] ?: 'نام کالا در دیتابیس آزمایشی پیدا نشد') ?></td>
@@ -95,40 +95,6 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
             </tbody>
         </table>
     </div>
-    <script>
-    (() => {
-        const master = document.getElementById('select-all-registration-groups');
-        const table = master?.closest('table');
-        if (!master || !table) return;
-
-        const groupCheckboxes = () => Array.from(
-            table.querySelectorAll('tbody input[type="checkbox"][name="group_keys[]"]:not(:disabled)')
-        );
-
-        const syncMaster = () => {
-            const boxes = groupCheckboxes();
-            const selectedCount = boxes.filter((checkbox) => checkbox.checked).length;
-            master.checked = boxes.length > 0 && selectedCount === boxes.length;
-            master.indeterminate = selectedCount > 0 && selectedCount < boxes.length;
-        };
-
-        master.addEventListener('change', () => {
-            groupCheckboxes().forEach((checkbox) => {
-                checkbox.checked = master.checked;
-            });
-            syncMaster();
-        });
-
-        table.addEventListener('change', (event) => {
-            const target = event.target;
-            if (target instanceof HTMLInputElement && target.name === 'group_keys[]') {
-                syncMaster();
-            }
-        });
-
-        syncMaster();
-    })();
-    </script>
     <?php if ($canRegister): ?>
         <div class="d-flex justify-content-end mt-3">
             <button type="submit" class="btn btn-primary" <?= $connectionStatus ? '' : 'disabled' ?>>
