@@ -72,7 +72,7 @@ $rejectedCount = max(0, (int)($_GET['rejected'] ?? 0));
                             <span>انتخاب</span>
                             <input class="form-check-input m-0" type="checkbox" id="select-all-registration-groups" aria-label="انتخاب یا لغو انتخاب همه گروه‌ها" <?= ($canRegister && $connectionStatus && $items) ? '' : 'disabled' ?>>
                         </div>
-                    </th><th>نوع</th><th>کد کالا</th><th>نام کالا</th><th>تاریخ استعلام</th><th>واحد راهکاران</th><th>شناسه‌های رصد</th><th>تعداد توافق</th>
+                    </th><th>عملیات</th><th>نوع</th><th>کد کالا</th><th>نام کالا</th><th>تاریخ استعلام</th><th>واحد راهکاران</th><th>شناسه‌های رصد</th><th>تعداد توافق</th>
                     <?php for ($i=0; $i<$maxAgreements; $i++): ?>
                         <th>توافق پرداخت <?= $i+1 ?></th><th>قیمت نهایی <?= $i+1 ?></th>
                     <?php endfor; ?>
@@ -82,7 +82,7 @@ $rejectedCount = max(0, (int)($_GET['rejected'] ?? 0));
             <?php foreach ($items as $item): ?>
                 <tr>
                     <td><input class="form-check-input" type="checkbox" name="group_keys[]" value="<?= Security::e(implode(',', array_column($item['rows'], 'id'))) ?>" aria-label="انتخاب گروه <?= Security::e($item['code']) ?>" <?= ($canRegister && $connectionStatus) ? '' : 'disabled' ?>></td>
-                    <td><?php if ($canRegister): ?><button type="submit" class="btn btn-sm btn-outline-danger" formaction="/pricing/public/rahkaran/registration/reject" name="reject_group" value="<?= Security::e(implode(',', array_column($item['rows'], 'id'))) ?>" onclick="return confirm('این گروه رد شود و دیگر در فهرست ثبت راهکاران نمایش داده نشود؟');">رد</button><?php else: ?>—<?php endif; ?></td>
+                    <td><?php if ($canRegister): ?><button type="submit" class="btn btn-sm btn-outline-danger" formaction="/pricing/public/rahkaran/registration/reject" name="reject_group" value="<?= Security::e(implode(',', array_column($item['rows'], 'id'))) ?>">رد</button><?php else: ?>—<?php endif; ?></td>
                     <td><span class="badge text-bg-<?= $item['type'] === 'queue' ? 'success' : ($item['type'] === 'bulk' ? 'primary' : 'secondary') ?>"><?= Security::e($item['type_title']) ?></span></td>
                     <td><?= Security::e($item['code']) ?></td>
                     <td><?= Security::e($item['name'] ?: 'نام کالا در دیتابیس آزمایشی پیدا نشد') ?></td>
