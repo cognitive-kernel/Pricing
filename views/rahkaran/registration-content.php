@@ -67,10 +67,7 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
                     <th>
                         <div class="d-flex flex-column align-items-center gap-1">
                             <span>انتخاب</span>
-                            <label class="d-inline-flex align-items-center gap-1 mb-0 small fw-normal">
-                                <input class="form-check-input m-0" type="checkbox" id="select-all-registration-groups" aria-label="انتخاب یا لغو انتخاب همه گروه‌ها" <?= ($canRegister && $connectionStatus && $items) ? '' : 'disabled' ?>>
-                                <span>همه</span>
-                            </label>
+                            <input class="form-check-input m-0" type="checkbox" id="select-all-registration-groups" aria-label="انتخاب یا لغو انتخاب همه گروه‌ها" <?= ($canRegister && $connectionStatus && $items) ? '' : 'disabled' ?>>
                         </div>
                     </th><th>نوع</th><th>کد کالا</th><th>نام کالا</th><th>تاریخ استعلام</th><th>واحد راهکاران</th><th>شناسه‌های رصد</th><th>تعداد توافق</th>
                     <?php for ($i=0; $i<$maxAgreements; $i++): ?>
@@ -101,11 +98,11 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
     <script>
     (() => {
         const master = document.getElementById('select-all-registration-groups');
-        const registrationForm = document.querySelector('form[action="/pricing/public/rahkaran/registration/register"]');
-        if (!master || !registrationForm) return;
+        const table = master?.closest('table');
+        if (!master || !table) return;
 
         const groupCheckboxes = () => Array.from(
-            registrationForm.querySelectorAll('input[name="group_keys[]"]:not(:disabled)')
+            table.querySelectorAll('tbody input[type="checkbox"][name="group_keys[]"]:not(:disabled)')
         );
 
         const syncMaster = () => {
@@ -122,8 +119,11 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
             syncMaster();
         });
 
-        registrationForm.querySelectorAll('input[name="group_keys[]"]').forEach((checkbox) => {
-            checkbox.addEventListener('change', syncMaster);
+        table.addEventListener('change', (event) => {
+            const target = event.target;
+            if (target instanceof HTMLInputElement && target.name === 'group_keys[]') {
+                syncMaster();
+            }
         });
 
         syncMaster();
