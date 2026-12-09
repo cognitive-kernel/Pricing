@@ -5,7 +5,10 @@ foreach ($items as $group) $maxAgreements = max($maxAgreements, count($group['ro
 $registeredCount = max(0, (int)($_GET['registered'] ?? 0));
 $registrationError = (string)($_GET['registration_error'] ?? '');
 $registrationMessage = (string)($_GET['registration_message'] ?? '');
+$rejectedCount = max(0, (int)($_GET['rejected'] ?? 0));
 ?>
+<?php if ($rejectedCount > 0): ?><div class="alert alert-secondary">تعداد موارد ردشده و خارج‌شده از فهرست: <?= number_format($rejectedCount) ?></div><?php endif; ?>
+<?php if ($registrationError === 'reject_invalid'): ?><div class="alert alert-danger">گروه انتخاب‌شده برای رد معتبر نیست.</div><?php elseif ($registrationError === 'reject_stale'): ?><div class="alert alert-warning">اطلاعات گروه تغییر کرده است؛ صفحه را تازه‌سازی و دوباره تلاش کنید.</div><?php endif; ?>
 <?php if ($registeredCount > 0): ?><div class="alert alert-success">تعداد گروه‌های ثبت‌شده: <?= number_format($registeredCount) ?></div><?php endif; ?>
 <?php if ($registrationError !== ''): ?><div class="alert alert-danger"><?= $registrationError === 'partial_failure' ? 'بعضی گروه‌ها ثبت شدند و ادامه عملیات با خطا متوقف شد.' : 'ثبت انجام نشد.' ?><?php if ($registrationMessage !== ''): ?><div class="mt-2 small"><?= Security::e($registrationMessage) ?></div><?php endif; ?></div><?php endif; ?>
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
@@ -60,7 +63,7 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
         <table class="table table-sm table-striped table-hover align-middle text-nowrap">
             <thead class="table-light">
                 <tr>
-                    <th colspan="8">اطلاعات فعلی Pricing (بدون حذف ستون‌های قبلی)</th>
+                    <th colspan="9">اطلاعات فعلی Pricing (بدون حذف ستون‌های قبلی)</th>
                     <?php if ($maxAgreements): ?><th colspan="<?= $maxAgreements * 2 ?>">توافق‌های پرداخت — هر توافق و مبلغ در ستون مستقل</th><?php endif; ?>
                 </tr>
                 <tr>
@@ -79,6 +82,7 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
             <?php foreach ($items as $item): ?>
                 <tr>
                     <td><input class="form-check-input" type="checkbox" name="group_keys[]" value="<?= Security::e(implode(',', array_column($item['rows'], 'id'))) ?>" aria-label="انتخاب گروه <?= Security::e($item['code']) ?>" <?= ($canRegister && $connectionStatus) ? '' : 'disabled' ?>></td>
+                    <td><?php if ($canRegister): ?><button type="submit" class="btn btn-sm btn-outline-danger" formaction="/pricing/public/rahkaran/registration/reject" name="reject_group" value="<?= Security::e(implode(',', array_column($item['rows'], 'id'))) ?>" onclick="return confirm('این گروه رد شود و دیگر در فهرست ثبت راهکاران نمایش داده نشود؟');">رد</button><?php else: ?>—<?php endif; ?></td>
                     <td><span class="badge text-bg-<?= $item['type'] === 'queue' ? 'success' : ($item['type'] === 'bulk' ? 'primary' : 'secondary') ?>"><?= Security::e($item['type_title']) ?></span></td>
                     <td><?= Security::e($item['code']) ?></td>
                     <td><?= Security::e($item['name'] ?: 'نام کالا در دیتابیس آزمایشی پیدا نشد') ?></td>
