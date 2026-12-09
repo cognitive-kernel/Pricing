@@ -14,6 +14,63 @@ use DateTimeImmutable;
 
 final class RahkaranRegistrationController
 {
+    public function reject(): void
+    {
+        Auth::requireLogin();
+        PermissionService::require(Auth::userId(), 'rahkaran.registration.create');
+        Security::verifyCsrf();
+
+        $rawIds = (string) ($_POST['reject_group'] ?? '');
+        $ids = [];
+        foreach (explode(',', $rawIds) as $rawId) {
+            $id = filter_var(trim($rawId), FILTER_VALIDATE_INT);
+            if ($id !== false && $id > 0) $ids[] = (int) $id;
+        }
+        $ids = array_values(array_unique($ids));
+        sort($ids);
+        if (!$ids || count($ids) > 1500) {
+            Security::redirect('/rahkaran/registration?registration_error=reject_invalid');
+        }
+
+        $pdo = Database::connection();
+        $marks = implode(',', array_fill(0, count($ids), '?'));
+        $sql = "WITH latest_approved AS (
+            SELECT m.PriceMonitorID,
+                   ROW_NUMBER() OVER (
+                       PARTITION BY m.ProductCode,m.PaymentAgreementID
+                       ORDER BY m.InquiryDate DESC,m.PriceMonitorID DESC
+                   ) AS agreement_row_number
+            FROM dbo.ProductPriceMonitor AS m
+            WHERE ISNULL(m.Approved,0)=1
+        )
+        SELECT PriceMonitorID FROM latest_approved
+        WHERE agreement_row_number=1 AND PriceMonitorID IN ($marks)";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($ids);
+        $foundIds = array_map(
+            static fn(array $row): int => (int) $row['PriceMonitorID'],
+            $stmt->fetchAll(\PDO::FETCH_ASSOC)
+        );
+        sort($foundIds);
+        if ($foundIds !== $ids) {
+            Security::redirect('/rahkaran/registration?registration_error=reject_stale');
+        }
+
+        Database::transaction(static function (\PDO $transaction) use ($ids): void {
+            $insert = $transaction->prepare(
+                "IF NOT EXISTS (
+                    SELECT 1 FROM dbo.rahkaran_registration_rejections WHERE price_monitor_id = ?
+                )
+                INSERT INTO dbo.rahkaran_registration_rejections
+                    (price_monitor_id, rejected_by, rejected_at)
+                VALUES (?, ?, SYSDATETIME())"
+            );
+            foreach ($ids as $id) $insert->execute([$id, $id, Auth::userId()]);
+        });
+
+        Security::redirect('/rahkaran/registration?rejected=' . count($ids));
+    }
+
     public function register(): void
     {
         Auth::requireLogin();
@@ -45,6 +102,15 @@ final class RahkaranRegistrationController
         $registeredCount = 0;
 
         try {
+            $rejectedCheck = $pricing->prepare(
+                'SELECT COUNT_BIG(*) FROM dbo.rahkaran_registration_rejections WHERE price_monitor_id IN ('
+                . implode(',', array_fill(0, count($selectedIds), '?')) . ')'
+            );
+            $rejectedCheck->execute($selectedIds);
+            if ((int) $rejectedCheck->fetchColumn() > 0) {
+                throw new \RuntimeException('موارد ردشده قابل ثبت در راهکاران نیستند؛ صفحه را تازه‌سازی کنید.');
+            }
+
             // Validate that every explicitly selected row is still the latest approved agreement.
             $selectedRows = [];
             foreach (array_chunk($selectedIds, 1500) as $idBatch) {
@@ -216,6 +282,9 @@ final class RahkaranRegistrationController
         $stmt->execute($params);
         $rows = $stmt->fetchAll(\PDO::FETCH_ASSOC);
 
+        $rejectedStmt = $pdo->query('SELECT price_monitor_id FROM dbo.rahkaran_registration_rejections');
+        $rejectedIds = array_fill_keys(array_map('intval', $rejectedStmt->fetchAll(\PDO::FETCH_COLUMN)), true);
+
         $items = [];
         $connectionStatus = null;
         $connectionError = null;
@@ -264,6 +333,9 @@ final class RahkaranRegistrationController
             }
 
             foreach ($rows as $row) {
+                if (isset($rejectedIds[(int) ($row['PriceMonitorID'] ?? 0)])) {
+                    continue;
+                }
                 $code = trim((string) ($row['ProductCode'] ?? ''));
                 $date = RahkaranRegistrationService::dateTimeString($row['InquiryDate'] ?? '');
                 if ($code === '' || $date === '') {
