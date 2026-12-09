@@ -1,5 +1,4 @@
 -- Pricing SQL Server schema and future-feature tables
-IF OBJECT_ID('dbo.rahkaran_registration_rejections','U') IS NULL CREATE TABLE dbo.rahkaran_registration_rejections(price_monitor_id BIGINT NOT NULL PRIMARY KEY,rejected_by BIGINT NULL,rejected_at DATETIME2 NOT NULL CONSTRAINT DF_rahkaran_registration_rejections_at DEFAULT SYSDATETIME(),CONSTRAINT FK_rahkaran_registration_rejections_user FOREIGN KEY(rejected_by) REFERENCES dbo.users(id));
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 
@@ -55,3 +54,5 @@ IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE name='IX_products_code' AND object
 IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE name='IX_queue_priority' AND object_id=OBJECT_ID('dbo.price_queue')) CREATE INDEX IX_queue_priority ON dbo.price_queue(score DESC,status,updated_at);
 IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE name='IX_audit_created' AND object_id=OBJECT_ID('dbo.audit_logs')) CREATE INDEX IX_audit_created ON dbo.audit_logs(created_at DESC);
 GO
+
+IF OBJECT_ID('dbo.rahkaran_registration_rejections','U') IS NULL CREATE TABLE dbo.rahkaran_registration_rejections(price_monitor_id BIGINT NOT NULL PRIMARY KEY,rejected_by BIGINT NULL,rejected_at DATETIME2 NOT NULL CONSTRAINT DF_rahkaran_registration_rejections_at DEFAULT SYSDATETIME(),CONSTRAINT FK_rahkaran_registration_rejections_user FOREIGN KEY(rejected_by) REFERENCES dbo.users(id));
