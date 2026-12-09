@@ -64,7 +64,15 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
                     <?php if ($maxAgreements): ?><th colspan="<?= $maxAgreements * 2 ?>">توافق‌های پرداخت — هر توافق و مبلغ در ستون مستقل</th><?php endif; ?>
                 </tr>
                 <tr>
-                    <th>انتخاب</th><th>نوع</th><th>کد کالا</th><th>نام کالا</th><th>تاریخ استعلام</th><th>واحد راهکاران</th><th>شناسه‌های رصد</th><th>تعداد توافق</th>
+                    <th>
+                        <div class="d-flex flex-column align-items-center gap-1">
+                            <span>انتخاب</span>
+                            <label class="d-inline-flex align-items-center gap-1 mb-0 small fw-normal">
+                                <input class="form-check-input m-0" type="checkbox" id="select-all-registration-groups" aria-label="انتخاب یا لغو انتخاب همه گروه‌ها" <?= ($canRegister && $connectionStatus && $items) ? '' : 'disabled' ?>>
+                                <span>همه</span>
+                            </label>
+                        </div>
+                    </th><th>نوع</th><th>کد کالا</th><th>نام کالا</th><th>تاریخ استعلام</th><th>واحد راهکاران</th><th>شناسه‌های رصد</th><th>تعداد توافق</th>
                     <?php for ($i=0; $i<$maxAgreements; $i++): ?>
                         <th>توافق پرداخت <?= $i+1 ?></th><th>قیمت نهایی <?= $i+1 ?></th>
                     <?php endfor; ?>
@@ -90,6 +98,37 @@ $registrationMessage = (string)($_GET['registration_message'] ?? '');
             </tbody>
         </table>
     </div>
+    <script>
+    (() => {
+        const master = document.getElementById('select-all-registration-groups');
+        const registrationForm = document.querySelector('form[action="/pricing/public/rahkaran/registration/register"]');
+        if (!master || !registrationForm) return;
+
+        const groupCheckboxes = () => Array.from(
+            registrationForm.querySelectorAll('input[name="group_keys[]"]:not(:disabled)')
+        );
+
+        const syncMaster = () => {
+            const boxes = groupCheckboxes();
+            const selectedCount = boxes.filter((checkbox) => checkbox.checked).length;
+            master.checked = boxes.length > 0 && selectedCount === boxes.length;
+            master.indeterminate = selectedCount > 0 && selectedCount < boxes.length;
+        };
+
+        master.addEventListener('change', () => {
+            groupCheckboxes().forEach((checkbox) => {
+                checkbox.checked = master.checked;
+            });
+            syncMaster();
+        });
+
+        registrationForm.querySelectorAll('input[name="group_keys[]"]').forEach((checkbox) => {
+            checkbox.addEventListener('change', syncMaster);
+        });
+
+        syncMaster();
+    })();
+    </script>
     <?php if ($canRegister): ?>
         <div class="d-flex justify-content-end mt-3">
             <button type="submit" class="btn btn-primary" <?= $connectionStatus ? '' : 'disabled' ?>>
