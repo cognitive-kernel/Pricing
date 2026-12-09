@@ -46,7 +46,7 @@ const document = {
 };
 vm.runInNewContext(
   fs.readFileSync(__dirname + '/../assets/js/app.js', 'utf8'),
-  { document, HTMLInputElement: FakeInput, Array }
+  { document, HTMLInputElement: FakeInput, Array, $: function () {} }
 );
 function change(input) { listeners.change({ target: input }); }
 
