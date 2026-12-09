@@ -1,4 +1,5 @@
 -- Pricing SQL Server schema and future-feature tables
+IF OBJECT_ID('dbo.rahkaran_registration_rejections','U') IS NULL CREATE TABLE dbo.rahkaran_registration_rejections(price_monitor_id BIGINT NOT NULL PRIMARY KEY,rejected_by BIGINT NULL,rejected_at DATETIME2 NOT NULL CONSTRAINT DF_rahkaran_registration_rejections_at DEFAULT SYSDATETIME(),CONSTRAINT FK_rahkaran_registration_rejections_user FOREIGN KEY(rejected_by) REFERENCES dbo.users(id));
 SET ANSI_NULLS ON;
 SET QUOTED_IDENTIFIER ON;
 
