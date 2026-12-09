@@ -102,13 +102,15 @@ final class RahkaranRegistrationController
         $registeredCount = 0;
 
         try {
-            $rejectedCheck = $pricing->prepare(
-                'SELECT COUNT_BIG(*) FROM dbo.rahkaran_registration_rejections WHERE price_monitor_id IN ('
-                . implode(',', array_fill(0, count($selectedIds), '?')) . ')'
-            );
-            $rejectedCheck->execute($selectedIds);
-            if ((int) $rejectedCheck->fetchColumn() > 0) {
-                throw new \RuntimeException('موارد ردشده قابل ثبت در راهکاران نیستند؛ صفحه را تازه‌سازی کنید.');
+            foreach (array_chunk($selectedIds, 1500) as $idBatch) {
+                $rejectedCheck = $pricing->prepare(
+                    'SELECT COUNT_BIG(*) FROM dbo.rahkaran_registration_rejections WHERE price_monitor_id IN ('
+                    . implode(',', array_fill(0, count($idBatch), '?')) . ')'
+                );
+                $rejectedCheck->execute($idBatch);
+                if ((int) $rejectedCheck->fetchColumn() > 0) {
+                    throw new \RuntimeException('موارد ردشده قابل ثبت در راهکاران نیستند؛ صفحه را تازه‌سازی کنید.');
+                }
             }
 
             // Validate that every explicitly selected row is still the latest approved agreement.
