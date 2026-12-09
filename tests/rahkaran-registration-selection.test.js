@@ -45,8 +45,8 @@ const document = {
   addEventListener(type, callback) { listeners[type] = callback; }
 };
 vm.runInNewContext(
-  fs.readFileSync(__dirname + '/../assets/js/rahkaran-registration.js', 'utf8'),
-  { document, HTMLInputElement: FakeInput, Array }
+  fs.readFileSync(__dirname + '/../assets/js/app.js', 'utf8'),
+  { document, HTMLInputElement: FakeInput, Array, $: function () {} }
 );
 function change(input) { listeners.change({ target: input }); }
 
