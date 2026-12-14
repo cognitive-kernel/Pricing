@@ -233,7 +233,8 @@ $(function(){
       input.id=select.id+'-search';
       input.className='form-control';
       input.autocomplete='off';
-      input.placeholder=select.dataset.searchPlaceholder||'برای جستجو تایپ کنید...';
+      const defaultPlaceholder=select.dataset.searchPlaceholder||'برای جستجو تایپ کنید...';
+      input.placeholder=defaultPlaceholder;
       input.setAttribute('role','combobox');
       input.setAttribute('aria-autocomplete','list');
       input.setAttribute('aria-expanded','false');
@@ -260,10 +261,17 @@ $(function(){
           .replace(/[\u200c\u200f\u200e]/g,'')
           .replace(/\s+/g,' ').trim();
       }
+      function syncIdleInput(){
+        input.value='';
+        const selected=options.find(function(option){return option.value===select.value;});
+        input.placeholder=selected?selected.label:defaultPlaceholder;
+      }
       function closeMenu(){
         menu.hidden=true;
         input.setAttribute('aria-expanded','false');
         activeIndex=-1;
+        syncIdleInput();
+        showError('');
       }
       function showError(message){
         feedback.textContent=message;
@@ -274,8 +282,6 @@ $(function(){
       function choose(option){
         if(!option)return;
         select.value=option.value;
-        input.value=option.label;
-        showError('');
         closeMenu();
         select.dispatchEvent(new Event('change',{bubbles:true}));
       }
@@ -313,7 +319,12 @@ $(function(){
         menu.hidden=false;
         input.setAttribute('aria-expanded','true');
       }
-      input.addEventListener('focus',render);
+      input.addEventListener('focus',function(){
+        input.value='';
+        input.placeholder=defaultPlaceholder;
+        showError('');
+        render();
+      });
       input.addEventListener('input',function(){
         select.value='';
         showError('');
@@ -345,7 +356,7 @@ $(function(){
       });
       if(select.value){
         const selected=options.find(function(option){return option.value===select.value;});
-        if(selected)input.value=selected.label;
+        if(selected)input.placeholder=selected.label;
       }
       if(form){
         form.addEventListener('submit',function(event){
@@ -385,6 +396,35 @@ $(function(){
   document.addEventListener('change',function(event){if(event.target.matches('.company-payment-agreement-option'))document.getElementById('company-payment-agreement-options')?.classList.remove('is-invalid');if(event.target.matches('.company-item-select'))document.getElementById('company-select-all')?.classList.remove('is-invalid');});
   document.addEventListener('input',function(event){if(event.target.matches('.company-final-price'))event.target.classList.remove('is-invalid');});
   initLoadedOptionSearch();initPaymentAgreementDropdowns();initCompanyItemsSearch();initCompanyBulkSave();initPriceActionRows();initPriceForm();
+
+  function resetFormSearchState(){
+    document.querySelectorAll('select[data-searchable-loaded-select]').forEach(function(select){
+      const wrapper=select.nextElementSibling;
+      const input=wrapper?.querySelector('input[type="search"]');
+      if(!input)return;
+      input.value='';
+      const selected=Array.from(select.options).find(function(option){return option.value===select.value;});
+      input.placeholder=selected?selected.textContent.trim():(select.dataset.searchPlaceholder||'برای جستجو تایپ کنید...');
+      const menu=wrapper.querySelector('.loaded-select-search-menu');
+      if(menu)menu.hidden=true;
+      input.setAttribute('aria-expanded','false');
+      input.classList.remove('is-invalid');
+      input.setAttribute('aria-invalid','false');
+      const feedback=wrapper.querySelector('.loaded-select-search-error');
+      if(feedback){feedback.textContent='';feedback.hidden=true;}
+    });
+
+    const itemSearch=document.getElementById('company-items-search');
+    const itemTable=document.getElementById('company-items-table');
+    if(itemSearch&&itemTable){
+      itemSearch.value='';
+      const rows=Array.from(itemTable.querySelectorAll('tbody .company-item-row'));
+      rows.forEach(function(row){row.hidden=false;});
+      const count=document.getElementById('company-items-search-count');
+      if(count)count.textContent=rows.length+' مورد بارگذاری شده است.';
+    }
+  }
+  window.addEventListener('pageshow',resetFormSearchState);
 
   function initPriceApprovals(){
     const form=document.getElementById('approval-decision-form');
