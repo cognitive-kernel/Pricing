@@ -40,8 +40,7 @@ final class RahkaranRegistrationService
 
         $dsn = 'sqlsrv:Server=' . $server
             . ';Database=' . $database
-            . ';TrustServerCertificate=' . ($trustServerCertificate ? '1' : '0')
-            . ';CharacterSet=UTF-8';
+            . ';TrustServerCertificate=' . ($trustServerCertificate ? '1' : '0');
 
         try {
             $this->pdo = new PDO($dsn, $uid, $pwd, [
