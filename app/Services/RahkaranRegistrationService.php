@@ -47,7 +47,9 @@ final class RahkaranRegistrationService
             );
         }
 
-        $dsn = 'sqlsrv:Server=192.168.1.110;Database=Rahkaran_sg3;TrustServerCertificate=1';
+        $dsn = 'sqlsrv:Server=' . (string) ($sharedCredentials['server'] ?? '')
+            . ';Database=' . (string) ($sharedCredentials['database'] ?? '')
+            . ';TrustServerCertificate=' . (!empty($sharedCredentials['trust_server_certificate']) ? '1' : '0');
 
         try {
             $this->pdo = new PDO($dsn, $uid, $pwd, [
