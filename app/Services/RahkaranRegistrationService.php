@@ -297,8 +297,8 @@ final class RahkaranRegistrationService
 
     /**
      * Execute the user's V6 registration script for one product/price group.
-     * The script itself enforces IT-Soleymani/Rahkaran_sg3 and commits only
-     * because this application action is an explicit registration request.
+     * The script executes against the database selected by the dedicated
+     * registration connection configuration.
      */
     public function registerDraftGroup(
         string $productCode,
@@ -359,8 +359,8 @@ final class RahkaranRegistrationService
             $dateCount
         );
         $sql = preg_replace(
-            "/@PriceListTitlePrefix nvarchar\\(200\\) = N'Pricing-AUTO-TEST-4ITEM-PA20'/",
-            "@PriceListTitlePrefix nvarchar(200) = N'Pricing-AUTO-TEST'",
+            "/@PriceListTitlePrefix nvarchar\\(200\\) = N'Pricing-AUTO-RAHKARAN-4ITEM-PA20'/",
+            "@PriceListTitlePrefix nvarchar(200) = N'Pricing-AUTO-RAHKARAN'",
             $sql,
             1,
             $titleCount
