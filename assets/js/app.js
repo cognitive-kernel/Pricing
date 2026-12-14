@@ -362,7 +362,7 @@ $(function(){
       if(form){
         form.addEventListener('submit',function(event){
           const selected=options.find(function(option){return option.value===select.value;});
-          if(!selected||normalize(input.value)!==normalize(selected.label)){
+          if(!selected){
             event.preventDefault();
             select.value='';
             showError('نام واردشده معتبر نیست؛ لطفاً شرکت یا لیست موردنظر را از گزینه‌های پیشنهادی انتخاب کنید.');
@@ -405,7 +405,7 @@ $(function(){
       if(!input)return;
       input.value='';
       const selected=Array.from(select.options).find(function(option){return option.value===select.value;});
-      input.placeholder=selected?selected.textContent.trim():(select.dataset.searchPlaceholder||'برای جستجو تایپ کنید...');
+      input.placeholder=select.dataset.searchPlaceholder||'برای جستجو تایپ کنید...';
       const menu=wrapper.querySelector('.loaded-select-search-menu');
       if(menu)menu.hidden=true;
       input.setAttribute('aria-expanded','false');
