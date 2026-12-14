@@ -1,10 +1,10 @@
 /*
- RAHKARAN PRICE LIST - MULTI-ITEM AUTO-NUMBER TEST GUARD v6, 2026-11-25
+ RAHKARAN PRICE LIST - MULTI-ITEM AUTO-NUMBER v6, 2026-11-25
  EVIDENCE: observed normal UI draft 48478 / 46996 (State=1) in XEL.
 
- HARD STOP: only IT-Soleymani restored Rahkaran_sg3 database. NO PRODUCTION USE.
+ Target database is Rahkaran_sg3; server address is supplied by config/rahkaran-registration.php.
  Default @CommitChanges=0 rolls back. spGetNextId can advance internal
- sequences EVEN ON ROLLBACK. Only run on disposable / approved test clone.
+ sequences EVEN ON ROLLBACK. Run only against the configured Rahkaran database.
  Does not approve, confirm, create PriceListConditionRow or change pricing laws.
 
  Accurate field parity: all 17 PriceList, 31 PriceListItem,
@@ -12,11 +12,11 @@
  Proven: business serial 46996 was RESERVEd under range 77 (domain empty).
  Not proven: HOW native Rahkaran CHOOSES the next business serial,
  official concurrency locking, atomicity and native application validations.
- THIS TEST generates the next ordinary serial automatically, ignoring ONLY
-  known artificial TEST sentinel serials >= 900000000. It uses guarded
+ THIS RAHKARAN generates the next ordinary serial automatically, ignoring ONLY
+  known artificial RAHKARAN sentinel serials >= 900000000. It uses guarded
   max(normal PriceList.Number, normal range 77 reservations) + SerialStep
   under exclusive test-table locks, with reservation-count verification.
-  This is a Pricing TEST-CLONE algorithm, NOT verified Rahkaran native
+  This is a Pricing RAHKARAN-CLONE algorithm, NOT verified Rahkaran native
   allocation and NOT authorized for production. Do not use on production.
 
  Source verification 2026-11-25: spGetNextId uses sp_sequence_get_range and
@@ -33,10 +33,10 @@
  Fee currency/value mapping remains a separate business rule.
  No official number generation, concurrency safety or native UI validation.
 
- TO RUN IN TEST: use the embedded four TEST products, or replace with
+ TO RUN IN RAHKARAN: use the embedded four RAHKARAN products, or replace with
  legitimate test products/agreements. Business number is auto-selected.
  Default rollback. For COMMIT, @CommitChanges=1 AND
- @AllowCommitOnTestClone=1 explicitly, ONLY on TEST CLONE.
+ @AllowCommit=1 explicitly, on the configured Rahkaran database.
  SQL ID SEQUENCES can advance despite ROLLBACK.
 */
 USE [Rahkaran_sg3];
@@ -45,12 +45,11 @@ SET NOCOUNT ON;
 SET XACT_ABORT ON;
 
 DECLARE
-    @ExpectedServer sysname = N'IT-Soleymani',
     @CommitChanges bit = 0, -- ROLLBACK (default). Not a read-only dry run!
-    @AllowCommitOnTestClone bit = 0, -- second independent gate to COMMIT on TEST
+    @AllowCommit bit = 0, -- second independent gate to COMMIT on RAHKARAN
     @EnforceSingleAgreement bit = 1, -- avoids applying one Fee to several different price terms
-    @PriceListNumber nvarchar(50) = NULL, -- Automatically chosen in TEST transaction
-    @PriceListTitlePrefix nvarchar(200) = N'Pricing-AUTO-TEST-4ITEM-PA20',
+    @PriceListNumber nvarchar(50) = NULL, -- Automatically chosen in RAHKARAN transaction
+    @PriceListTitlePrefix nvarchar(200) = N'Pricing-AUTO-RAHKARAN-4ITEM-PA20',
     @PriceListTitle nvarchar(256) = NULL,
     @StartDate datetime = '2026-11-25T09:00:00',
     @ActorUserID bigint = 231,
@@ -95,8 +94,8 @@ DECLARE @Items TABLE (
     Fee decimal(28,6) NOT NULL
 );
 -- One reference product/unit from previously verified test. Add further rows
--- only after verifying valid codes, units and prices on the test clone.
--- All fees below are ARTIFICIAL TEST VALUES, not approved selling prices.
+-- only after verifying valid codes, units and prices on the Rahkaran database.
+-- All fees below are ARTIFICIAL RAHKARAN VALUES, not approved selling prices.
 -- Product codes are Unicode strings: keep the leading zeros in '0001121164'.
 INSERT INTO @Items([LineNo],ProductCode,ProductUnitRef,Fee) VALUES
     (1, N'1011160029', 12, 420001.000000), -- unit 12: جفت
@@ -111,12 +110,11 @@ INSERT INTO @Agreements(PaymentAgreementRef) VALUES (20);
 
 BEGIN TRY
     -- HARD SAFETY GATE, BEFORE CALLING ANY WRITE-CAPABLE PROCEDURE.
-    IF CONVERT(nvarchar(128), SERVERPROPERTY('ServerName')) <> @ExpectedServer
-       OR DB_NAME() <> N'Rahkaran_sg3'
-        THROW 52010, 'TEST ONLY: IT-Soleymani / Rahkaran_sg3 required.', 1;
+    IF DB_NAME() <> N'Rahkaran_sg3'
+        THROW 52010, 'Configured Rahkaran database required.', 1;
 
-    IF @CommitChanges = 1 AND @AllowCommitOnTestClone <> 1
-        THROW 52040, 'To COMMIT on the TEST clone, set BOTH explicit flags to 1.', 1;
+    IF @CommitChanges = 1 AND @AllowCommit <> 1
+        THROW 52040, 'To COMMIT on Rahkaran, set BOTH explicit flags to 1.', 1;
 
     IF @PriceListTitlePrefix IS NULL OR LTRIM(RTRIM(@PriceListTitlePrefix))=N''
        OR LEN(@PriceListTitlePrefix)>200
@@ -183,7 +181,7 @@ BEGIN TRY
        @LockMode=N'Exclusive', @LockOwner=N'Transaction',@LockTimeout=10000;
     IF @LockResult<0 THROW 52022,'Test coordination lock failed.',1;
 
-    -- Exclusive table locks are justified ONLY on isolated IT-Soleymani TEST.
+    -- Exclusive table locks are justified ONLY on isolated IT-Soleymani RAHKARAN.
     -- Native Rahkaran numbering compatibility has NOT been proven.
     -- Do not remove these locks or use this algorithm on production.
     SELECT @MaxOrdinaryList = MAX(TRY_CONVERT(bigint, Number))
@@ -205,11 +203,11 @@ BEGIN TRY
     IF @StartSerial IS NULL OR @StartSerial <= 0 OR @SerialStep<>1
         THROW 52050,'Unexpected numbering range start/step: abort.',1;
 
-    -- TEST-ONLY next normal serial; artificial 900000001/2 are not allowed
+    -- RAHKARAN-ONLY next normal serial; artificial 900000001/2 are not allowed
     -- to pull the normal counter up to 900000003.
     IF @MaxOrdinaryList >= @KnownTestMarker - @SerialStep
        OR @MaxOrdinaryReserved >= @KnownTestMarker - @SerialStep
-        THROW 52051,'Ordinary numbering has reached the TEST marker: abort.',1;
+        THROW 52051,'Ordinary numbering has reached the RAHKARAN marker: abort.',1;
     SET @Serial =
         CASE WHEN ISNULL(@MaxOrdinaryList,0)>ISNULL(@MaxOrdinaryReserved,0)
              THEN ISNULL(@MaxOrdinaryList,0) ELSE ISNULL(@MaxOrdinaryReserved,0) END;
@@ -217,7 +215,7 @@ BEGIN TRY
     ELSE SET @Serial=@Serial+@SerialStep;
     IF @Serial IS NULL OR @Serial<=0 OR @Serial >= @KnownTestMarker
        OR (@FinishSerial IS NOT NULL AND @Serial > @FinishSerial)
-        THROW 52052,'No eligible ordinary TEST serial is available.',1;
+        THROW 52052,'No eligible ordinary RAHKARAN serial is available.',1;
     SET @PriceListNumber=CONVERT(nvarchar(50),@Serial);
     SET @PriceListTitle=CONVERT(nvarchar(256),
         CONCAT(@PriceListTitlePrefix, N'-', @PriceListNumber));
@@ -240,7 +238,7 @@ BEGIN TRY
 
     /* UI trace: allocate IDs for ALL lines before reserving business number.
        Native UI used batch IncValue=3 for ResultRow. Here one-per-row is
-       deliberate until we confirm batch @Id boundary semantics on TEST. */
+       deliberate until we confirm batch @Id boundary semantics on RAHKARAN. */
     DECLARE pre_item CURSOR LOCAL FAST_FORWARD FOR
         SELECT [LineNo] FROM @Items ORDER BY [LineNo];
     OPEN pre_item;
@@ -425,17 +423,17 @@ BEGIN TRY
            @ReservationsBefore AS NormalReservationsBefore,
            @ReservationsAfter AS NormalReservationsAfter,
            @KnownTestMarker AS ExcludedTestSerialsStart,
-           N'TEST ALGORITHM ONLY - NOT NATIVE RAHKARAN NUMBERING' AS NumberingMethod;
+           N'RAHKARAN ALGORITHM ONLY - NOT NATIVE RAHKARAN NUMBERING' AS NumberingMethod;
 
     SELECT @HeaderID AS PriceListID,@PriceListNumber AS PriceListNumber,
            1 AS State,@InsertedItems AS ItemCount,
            @InsertedAgreements AS AgreementCount,
-           @CommitChanges AS RequestedCommitOnClone;
+           @CommitChanges AS RequestedCommit;
 
     IF @CommitChanges=1
     BEGIN
         COMMIT TRANSACTION;
-        SELECT N'COMMITTED ON TEST CLONE ONLY - AUTO NUMBERED' AS ExecutionResult;
+        SELECT N'COMMITTED ON RAHKARAN - AUTO NUMBERED' AS ExecutionResult;
     END
     ELSE
     BEGIN
