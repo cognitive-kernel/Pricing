@@ -23,6 +23,7 @@
     <div class="card card-body mb-3">
         <form method="post" action="/pricing/public/prices/queue/source-filter" class="row g-2 align-items-end">
             <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
+            <input type="hidden" name="list_code" value="<?= Security::e($selectedCode) ?>">
             <div class="col-md-6">
                 <label class="form-label">توافق پرداخت مبنا (ثبت قبلی)</label>
                 <div id="queue-source-payment-agreement-options" class="dropdown payment-agreement-list payment-agreement-dropdown" data-bs-auto-close="outside">
