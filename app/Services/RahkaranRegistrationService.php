@@ -338,6 +338,23 @@ final class RahkaranRegistrationService
             throw new RuntimeException('فایل SQL ثبت V6 در مخزن موجود نیست.');
         }
 
+        $quotedDatabase = str_replace("'", "''", $this->databaseName);
+        $sql = str_replace(
+            'USE [Rahkaran_sg3];',
+            'USE [' . str_replace(']', ']]', $this->databaseName) . '];',
+            $sql,
+            $useCount
+        );
+        $sql = str_replace(
+            "DB_NAME() <> N'Rahkaran_sg3'",
+            "DB_NAME() <> N'" . $quotedDatabase . "'",
+            $sql,
+            $databaseGuardCount
+        );
+        if ($useCount !== 1 || $databaseGuardCount !== 1) {
+            throw new RuntimeException('نگاشت دیتابیس تنظیم‌شده در اسکریپت ثبت V6 ناموفق بود؛ ثبت متوقف شد.');
+        }
+
         $quotedCode = 'N' . $this->pdo->quote($productCode);
         $feeSql = number_format($fee, 6, '.', '');
         $itemInsert = 'INSERT INTO @Items([LineNo],ProductCode,ProductUnitRef,Fee) VALUES '
