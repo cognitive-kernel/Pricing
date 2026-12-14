@@ -14,18 +14,18 @@ $rejectedCount = max(0, (int)($_GET['rejected'] ?? 0));
 <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-3">
     <div>
         <h4 class="mb-1">ثبت در راهکاران</h4>
-        <div class="text-muted small">آخرین ردیف تأییدشده هر توافق پرداخت نمایش داده می‌شود؛ فقط گروه‌هایی که انتخاب می‌کنید ثبت می‌شوند. توافق‌های انتخاب‌شده با کد کالای یکسان، تاریخ استعلام یکسان در سطح روز و مبلغ خالص یکسان، در یک سربرگ قرار می‌گیرند. مقصد ثبت فقط دیتابیس آزمایشی است.</div>
+        <div class="text-muted small">آخرین ردیف تأییدشده هر توافق پرداخت نمایش داده می‌شود؛ فقط گروه‌هایی که انتخاب می‌کنید ثبت می‌شوند. توافق‌های انتخاب‌شده با کد کالای یکسان، تاریخ استعلام یکسان در سطح روز و مبلغ خالص یکسان، در یک سربرگ قرار می‌گیرند. مقصد ثبت بر اساس تنظیمات config/rahkaran-registration.php تعیین می‌شود.</div>
     </div>
     <?php if ($connectionStatus): ?>
-        <span class="badge text-bg-success">اتصال آزمایشی برقرار</span>
+        <span class="badge text-bg-success">اتصال به راهکاران برقرار</span>
     <?php else: ?>
-        <span class="badge text-bg-danger">اتصال آزمایشی برقرار نیست</span>
+        <span class="badge text-bg-danger">اتصال به راهکاران برقرار نیست</span>
     <?php endif; ?>
 </div>
 
 <?php if ($connectionError): ?>
     <div class="alert alert-danger">
-        <strong>خطا در اتصال یا خواندن دیتابیس آزمایشی:</strong>
+        <strong>خطا در اتصال یا خواندن راهکاران:</strong>
         <?= Security::e($connectionError) ?>
     </div>
 <?php endif; ?>
@@ -76,7 +76,7 @@ $rejectedCount = max(0, (int)($_GET['rejected'] ?? 0));
                     <td><?php if ($canRegister): ?><button type="submit" class="btn btn-sm btn-outline-danger" formaction="/pricing/public/rahkaran/registration/reject" name="reject_group" value="<?= Security::e(implode(',', array_column($item['rows'], 'id'))) ?>">رد</button><?php else: ?>—<?php endif; ?></td>
                     <td><span class="badge text-bg-<?= $item['type'] === 'queue' ? 'success' : ($item['type'] === 'bulk' ? 'primary' : 'secondary') ?>"><?= Security::e($item['type_title']) ?></span></td>
                     <td><?= Security::e($item['code']) ?></td>
-                    <td><?= Security::e($item['name'] ?: 'نام کالا در دیتابیس آزمایشی پیدا نشد') ?></td>
+                    <td><?= Security::e($item['name'] ?: 'نام کالا در راهکاران پیدا نشد') ?></td>
                     <td><?= Security::e($item['date_jalali']) ?></td>
                     <td><?= Security::e($item['unit']) ?></td>
                     <td><?= Security::e(implode('، ', array_column($item['rows'], 'id'))) ?></td>
@@ -93,11 +93,11 @@ $rejectedCount = max(0, (int)($_GET['rejected'] ?? 0));
     <?php if ($canRegister): ?>
         <div class="d-flex justify-content-end mt-3">
             <button type="submit" class="btn btn-primary" <?= $connectionStatus ? '' : 'disabled' ?>>
-                <?= $connectionStatus ? 'ثبت گروه‌های انتخاب‌شده در دیتابیس تست راهکاران' : 'اتصال به دیتابیس تست برقرار نیست' ?>
+                <?= $connectionStatus ? 'ثبت گروه‌های انتخاب‌شده در راهکاران' : 'اتصال به راهکاران برقرار نیست' ?>
             </button>
         </div>
     </form>
     <?php else: ?>
-        <div class="alert alert-warning mt-3">برای ثبت در دیتابیس تست، دسترسی «ثبت پیش‌نویس در دیتابیس تست راهکاران» لازم است.</div>
+        <div class="alert alert-warning mt-3">برای ثبت در راهکاران، دسترسی «ثبت پیش‌نویس در راهکاران» لازم است.</div>
     <?php endif; ?>
 <?php endif; ?>
