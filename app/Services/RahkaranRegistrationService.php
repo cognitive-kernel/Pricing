@@ -18,17 +18,19 @@ final class RahkaranRegistrationService
 
     private function __construct()
     {
-        $configPath = BASE_PATH . '/config/rahkaran-registration.php';
-        if (!is_file($configPath)) {
-            throw new RuntimeException('فایل تنظیمات اتصال راهکاران پیدا نشد: config/rahkaran-registration.php');
+        $registrationConfig = BASE_PATH . '/config/rahkaran-registration.php';
+        if (!is_file($registrationConfig)) {
+            throw new RuntimeException(
+                'فایل تنظیمات اتصال راهکاران پیدا نشد: config/rahkaran-registration.php'
+            );
         }
 
-        $config = (array) require $configPath;
-        $server = trim((string) ($config['server'] ?? ''));
-        $database = trim((string) ($config['database'] ?? ''));
-        $uid = trim((string) ($config['uid'] ?? ''));
-        $pwd = (string) ($config['pwd'] ?? '');
-        $trustServerCertificate = !empty($config['trust_server_certificate']);
+        $registrationCredentials = (array) require $registrationConfig;
+        $server = trim((string) ($registrationCredentials['server'] ?? ''));
+        $database = trim((string) ($registrationCredentials['database'] ?? ''));
+        $uid = trim((string) ($registrationCredentials['uid'] ?? ''));
+        $pwd = (string) ($registrationCredentials['pwd'] ?? '');
+        $trustServerCertificate = !empty($registrationCredentials['trust_server_certificate']);
 
         if ($server === '' || $database === '' || $uid === '' || $pwd === '') {
             throw new RuntimeException(
@@ -48,7 +50,7 @@ final class RahkaranRegistrationService
                 PDO::ATTR_EMULATE_PREPARES => false,
             ]);
         } catch (PDOException $e) {
-            error_log('Rahkaran connection failed: ' . $e->getMessage());
+            error_log('Rahkaran registration connection failed: ' . $e->getMessage());
             throw new RuntimeException('اتصال به سرور راهکاران برقرار نشد.');
         }
 
@@ -62,7 +64,7 @@ final class RahkaranRegistrationService
 
         if (strcasecmp($this->databaseName, $database) !== 0) {
             throw new RuntimeException(
-                'اتصال برقرار شد، اما دیتابیس متصل‌شده با مقدار database در config/rahkaran-registration.php مطابقت ندارد.'
+                'اتصال رد شد؛ دیتابیس متصل‌شده با مقدار database در config/rahkaran-registration.php مطابقت ندارد.'
             );
         }
     }
@@ -296,9 +298,9 @@ final class RahkaranRegistrationService
     }
 
     /**
-     * Execute the user's V6 registration script for one product/price group.
-     * The script executes against the database selected by the dedicated
-     * registration connection configuration.
+     * Execute the user's V6 test-clone script for one product/price group.
+     * The script itself enforces IT-Soleymani/Rahkaran_sg3 and commits only
+     * because this application action is an explicit registration request.
      */
     public function registerDraftGroup(
         string $productCode,
@@ -335,24 +337,7 @@ final class RahkaranRegistrationService
         $sqlFile = BASE_PATH . '/database/queries/rahkaran_price_list_multi_item_autonumber_test_v6.sql';
         $sql = @file_get_contents($sqlFile);
         if (!is_string($sql) || $sql === '') {
-            throw new RuntimeException('فایل SQL ثبت V6 در مخزن موجود نیست.');
-        }
-
-        $quotedDatabase = str_replace("'", "''", $this->databaseName);
-        $sql = str_replace(
-            'USE [Rahkaran_sg3];',
-            'USE [' . str_replace(']', ']]', $this->databaseName) . '];',
-            $sql,
-            $useCount
-        );
-        $sql = str_replace(
-            "DB_NAME() <> N'Rahkaran_sg3'",
-            "DB_NAME() <> N'" . $quotedDatabase . "'",
-            $sql,
-            $databaseGuardCount
-        );
-        if ($useCount !== 1 || $databaseGuardCount !== 1) {
-            throw new RuntimeException('نگاشت دیتابیس تنظیم‌شده در اسکریپت ثبت V6 ناموفق بود؛ ثبت متوقف شد.');
+            throw new RuntimeException('فایل SQL آزموده‌شده V6 در مخزن موجود نیست.');
         }
 
         $quotedCode = 'N' . $this->pdo->quote($productCode);
@@ -366,7 +351,7 @@ final class RahkaranRegistrationService
         $agreementInsert = 'INSERT INTO @Agreements(PaymentAgreementRef) VALUES ' . $agreementValues . ';';
 
         $sql = preg_replace('/@CommitChanges bit = 0/', '@CommitChanges bit = 1', $sql, 1, $commitCount);
-        $sql = preg_replace('/@AllowCommit bit = 0/', '@AllowCommit bit = 1', $sql, 1, $allowCount);
+        $sql = preg_replace('/@AllowCommitOnTestClone bit = 0/', '@AllowCommitOnTestClone bit = 1', $sql, 1, $allowCount);
         $sql = preg_replace('/@EnforceSingleAgreement bit = 1/', '@EnforceSingleAgreement bit = 0', $sql, 1, $singleCount);
         $sql = preg_replace(
             "/@StartDate datetime = '2026-11-25T09:00:00'/",
@@ -376,8 +361,8 @@ final class RahkaranRegistrationService
             $dateCount
         );
         $sql = preg_replace(
-            "/@PriceListTitlePrefix nvarchar\\(200\\) = N'Pricing-AUTO-RAHKARAN-4ITEM-PA20'/",
-            "@PriceListTitlePrefix nvarchar(200) = N'Pricing-AUTO-RAHKARAN'",
+            "/@PriceListTitlePrefix nvarchar\\(200\\) = N'Pricing-AUTO-TEST-4ITEM-PA20'/",
+            "@PriceListTitlePrefix nvarchar(200) = N'Pricing-AUTO-TEST'",
             $sql,
             1,
             $titleCount
@@ -399,14 +384,14 @@ final class RahkaranRegistrationService
 
         if ($commitCount !== 1 || $allowCount !== 1 || $singleCount !== 1
             || $dateCount !== 1 || $titleCount !== 1 || $itemsCount !== 1 || $agreementsCount !== 1) {
-            throw new RuntimeException('ساختار اسکریپت ثبت V6 با نسخه مورد انتظار مطابقت ندارد؛ ثبت متوقف شد.');
+            throw new RuntimeException('ساختار اسکریپت V6 با نسخه مورد انتظار مطابقت ندارد؛ ثبت متوقف شد.');
         }
 
         // Match the explicit duplicate rule: PriceList.CreationDate must be
         // the complete Pricing InquiryDate timestamp, including seconds.
         $sql = str_replace('SET @Now=GETDATE();', 'SET @Now=@StartDate;', $sql, $nowCount);
         if ($nowCount !== 1) {
-            throw new RuntimeException('نگاشت CreationDate در اسکریپت ثبت V6 قابل اعمال نیست؛ ثبت متوقف شد.');
+            throw new RuntimeException('نگاشت CreationDate در اسکریپت V6 قابل اعمال نیست؛ ثبت متوقف شد.');
         }
 
         $reservationLockQuery = "SELECT @MaxOrdinaryReserved = MAX(ReservedSerial),
@@ -451,8 +436,8 @@ final class RahkaranRegistrationService
         } while ($statement->nextRowset());
 
         if (!is_array($summary) || (int) ($summary['State'] ?? 0) !== 1
-            || (int) ($summary['RequestedCommit'] ?? 0) !== 1
-            || !str_contains((string)$executionResult, 'COMMITTED ON RAHKARAN')) {
+            || (int) ($summary['RequestedCommitOnClone'] ?? 0) !== 1
+            || !str_contains((string)$executionResult, 'COMMITTED ON TEST CLONE ONLY')) {
             throw new RuntimeException('خروجی ثبت V6 کامل نیست؛ نتیجه نهایی قابل تأیید نیست.');
         }
 
