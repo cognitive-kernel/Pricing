@@ -251,6 +251,9 @@ final class PriceController
         Auth::requireLogin();
         PermissionService::require(Auth::userId(), 'prices.view');
         Security::verifyCsrf();
+        $listCode = trim((string) ($_POST['list_code'] ?? ''));
+        $validListCodes = array_map(static fn(array $row): string => trim((string) ($row['EntityGroupID'] ?? '')), RahkaranPriceService::instance()->entityGroups(2217));
+        $_SESSION['pricing_queue_selected_code'] = $listCode !== '' && in_array($listCode, $validListCodes, true) ? $listCode : '';
         $requested = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['source_payment_agreement_ids'] ?? [])), static fn(int $id): bool => $id > 0)));
         $validIds = array_fill_keys(array_map(static fn(array $row): int => (int) ($row['PaymentAgreementID'] ?? 0), RahkaranPriceService::instance()->paymentAgreements()), true);
         $_SESSION['pricing_queue_source_agreement_ids'] = array_values(array_filter($requested, static fn(int $id): bool => isset($validIds[$id])));
@@ -265,6 +268,7 @@ final class PriceController
         $pdo = Database::connection();
         $lists = RahkaranPriceService::instance()->entityGroups(2217);
         $selectedCode = trim((string) ($_SESSION['pricing_queue_selected_code'] ?? ''));
+        unset($_SESSION['pricing_queue_selected_code']);
         $selectedListName = '';
         foreach ($lists as $listOption) {
             if (trim((string) ($listOption['EntityGroupID'] ?? '')) === $selectedCode) {
