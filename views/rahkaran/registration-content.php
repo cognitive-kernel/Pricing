@@ -23,15 +23,6 @@ $rejectedCount = max(0, (int)($_GET['rejected'] ?? 0));
     <?php endif; ?>
 </div>
 
-<?php if ($connectionStatus): ?>
-    <div class="alert alert-success py-2">
-        مقصد تأییدشده:
-        <strong><?= Security::e($connectionStatus['server']) ?></strong>
-        /
-        <strong><?= Security::e($connectionStatus['database']) ?></strong>
-    </div>
-<?php endif; ?>
-
 <?php if ($connectionError): ?>
     <div class="alert alert-danger">
         <strong>خطا در اتصال یا خواندن دیتابیس آزمایشی:</strong>
