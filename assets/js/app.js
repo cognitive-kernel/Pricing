@@ -71,7 +71,11 @@ $(function(){
       if(message){message.className='px-3 pb-3 text-muted';message.textContent='در حال بررسی و ثبت اطلاعات...';}
       if(button)button.disabled=true;
       try{
-        const response=await fetch(form.action,{method:'POST',body:new FormData(form),headers:{'X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'});
+        const selectedCount=form.querySelectorAll('.queue-item-select:checked').length;
+        const selectedCountField=form.querySelector('[name="selected_item_count"]');
+        if(selectedCountField)selectedCountField.value=String(selectedCount);
+        const formData=new FormData(form);
+        const response=await fetch(form.action,{method:'POST',body:formData,headers:{'X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'});
         const result=await response.json();
         if(!response.ok||!result.success){
           const field=result.field||'form';
