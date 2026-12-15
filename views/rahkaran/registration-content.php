@@ -94,7 +94,7 @@ $rejectedCount = max(0, (int)($_GET['rejected'] ?? 0));
     <?php if ($canRegister): ?>
         <div class="d-flex justify-content-end mt-3">
             <button type="submit" class="btn btn-primary" <?= $connectionStatus ? '' : 'disabled' ?>>
-                <?= $connectionStatus ? 'ثبت گروه‌های انتخاب‌شده در دیتابیس تست راهکاران' : 'اتصال به دیتابیس تست برقرار نیست' ?>
+                <?= $connectionStatus ? 'ثبت در راهکاران' : 'اتصال به دیتابیس تست برقرار نیست' ?>
             </button>
         </div>
     </form>
