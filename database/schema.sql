@@ -56,3 +56,4 @@ IF NOT EXISTS(SELECT 1 FROM sys.indexes WHERE name='IX_audit_created' AND object
 GO
 
 IF OBJECT_ID('dbo.rahkaran_registration_rejections','U') IS NULL CREATE TABLE dbo.rahkaran_registration_rejections(price_monitor_id BIGINT NOT NULL PRIMARY KEY,rejected_by BIGINT NULL,rejected_at DATETIME2 NOT NULL CONSTRAINT DF_rahkaran_registration_rejections_at DEFAULT SYSDATETIME(),CONSTRAINT FK_rahkaran_registration_rejections_user FOREIGN KEY(rejected_by) REFERENCES dbo.users(id));
+IF OBJECT_ID('dbo.rahkaran_registration_completed','U') IS NULL CREATE TABLE dbo.rahkaran_registration_completed(price_monitor_id BIGINT NOT NULL PRIMARY KEY,registered_by BIGINT NULL,registered_at DATETIME2 NOT NULL CONSTRAINT DF_rahkaran_registration_completed_at DEFAULT SYSDATETIME(),rahkaran_price_list_id BIGINT NULL,rahkaran_price_list_number NVARCHAR(50) NULL,CONSTRAINT FK_rahkaran_registration_completed_user FOREIGN KEY(registered_by) REFERENCES dbo.users(id));
