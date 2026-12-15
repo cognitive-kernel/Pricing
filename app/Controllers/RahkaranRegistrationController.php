@@ -194,8 +194,8 @@ final class RahkaranRegistrationController
                 if (isset($registeredKeys[$registeredKey])) {
                     continue;
                 }
-                if ($isCompanySource && $source === '') {
-                    throw new \RuntimeException('نام منبع شرکت برای یکی از کالاهای انتخاب‌شده خالی است.');
+                if ($source === '') {
+                    throw new \RuntimeException('نام شرکت/منبع برای یکی از کالاهای انتخاب‌شده خالی است.');
                 }
 
                 $fee = (float)$row['netamount'];
@@ -207,7 +207,6 @@ final class RahkaranRegistrationController
                     ? mb_strtolower($source, 'UTF-8')
                     : strtolower($source);
                 $productGroupKey = hash('sha256', serialize([
-                    $isCompanySource ? 'company' : 'single',
                     $sourceKey,
                     $code,
                     $date,
@@ -235,9 +234,10 @@ final class RahkaranRegistrationController
                 Security::redirect('/rahkaran/registration?registered=0&registration_error=already_registered');
             }
 
-            // A company header is shared only by selected items with the same
-            // company source, exact InquiryDate timestamp and exact agreement set.
-            // Non-company sources retain the existing one-product-per-header behavior.
+            // Selected items share a header when their source/company, exact
+            // InquiryDate timestamp and complete selected agreement set match.
+            // Do not depend on SupplierCO classification: valid company sources may
+            // otherwise be labelled as ordinary lists and incorrectly split.
             $groups = [];
             foreach ($productGroups as $productGroup) {
                 $agreementIds = array_map('intval', array_keys($productGroup['agreements']));
@@ -246,23 +246,11 @@ final class RahkaranRegistrationController
                     continue;
                 }
 
-                if ($productGroup['is_company_source']) {
-                    $headerKey = hash('sha256', serialize([
-                        'company',
-                        $productGroup['source_key'],
-                        $productGroup['date'],
-                        $agreementIds,
-                    ]));
-                } else {
-                    $headerKey = hash('sha256', serialize([
-                        'single',
-                        $productGroup['source_key'],
-                        $productGroup['code'],
-                        $productGroup['date'],
-                        $productGroup['fee_sql'],
-                        $agreementIds,
-                    ]));
-                }
+                $headerKey = hash('sha256', serialize([
+                    $productGroup['source_key'],
+                    $productGroup['date'],
+                    $agreementIds,
+                ]));
 
                 if (!isset($groups[$headerKey])) {
                     $groups[$headerKey] = [
@@ -333,10 +321,16 @@ final class RahkaranRegistrationController
                     ];
                 }
 
+                $jalaliDate = str_replace('/', '-', Jalali::fromGregorian(substr($group['date'], 0, 10)));
+                $time = substr($group['date'], 11, 8);
+                $hour = (string)(int)substr($time, 0, 2);
+                $headerTitle = trim($group['source']) . ' ' . $jalaliDate . ' ' . $hour . substr($time, 2);
+
                 $result = $rahkaran->registerDraftGroup(
                     $items,
                     $group['agreements'],
-                    $group['date']
+                    $group['date'],
+                    $headerTitle
                 );
                 if ((int)($result['State'] ?? 0) !== 1
                     || (int)($result['PriceListID'] ?? 0) <= 0
