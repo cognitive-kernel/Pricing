@@ -189,6 +189,7 @@ final class RahkaranRegistrationController
             foreach ($selectedRows as $row) {
                 $code = trim((string)$row['ProductCode']);
                 $date = RahkaranRegistrationService::dateTimeString($row['InquiryDate']);
+                $createdAt = RahkaranRegistrationService::dateTimeString($row['CreatedDate'] ?? '');
                 $source = trim((string)($row['Source'] ?? ''));
                 $isCompanySource = (int)($row['IsCompanySource'] ?? 0) === 1;
                 $agreementId = (int)$row['PaymentAgreementID'];
