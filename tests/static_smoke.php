@@ -24,6 +24,9 @@ if(strpos($rahkaranController,'isset($completedIds[$monitorId])')===false)$error
 if(strpos($rahkaranController,'isset($rejectedIds[$monitorId])')===false)$errors[]='Rejected Rahkaran rows are not excluded from preview';
 $rahkaranService=file_get_contents(__DIR__.'/../app/Services/RahkaranRegistrationService.php');
 if(strpos($rahkaranService,'array $items')===false)$errors[]='Rahkaran registration service does not accept multiple PriceList items';
+if(strpos($rahkaranController,"\$productGroup['source_key']")===false || strpos($rahkaranController,"\$productGroup['date']")===false || strpos($rahkaranController,"\$agreementIds")===false)$errors[]='Rahkaran shared header grouping key is incomplete';
+if(strpos($rahkaranController,"Jalali::fromGregorian(substr(\$group['date'], 0, 10))")===false || strpos($rahkaranController,"\$headerTitle = trim(\$group['source'])")===false)$errors[]='Rahkaran header title is missing company/date/time';
+if(strpos($rahkaranService,'string $headerTitle')===false || strpos($rahkaranService,'@PriceListTitle=CONVERT(nvarchar(256), @PriceListTitlePrefix);')===false)$errors[]='Rahkaran header title is not dynamically applied';
 if(strpos($rahkaranController,'price_monitor_ids')===false)$errors[]='Selected Pricing row IDs are not tracked through multi-item registration';
 if($errors){fwrite(STDERR,implode(PHP_EOL,$errors).PHP_EOL);exit(1);}
 echo "Static smoke test passed.".PHP_EOL;
