@@ -354,7 +354,7 @@ final class RahkaranRegistrationController
                     throw new \RuntimeException('شناسه ردیف‌های Pricing برای ثبت موفق در راهکاران موجود نیست.');
                 }
 
-                Database::transaction(static function (\\PDO $transaction) use (
+                Database::transaction(static function (\PDO $transaction) use (
                     $completedIds,
                     $result
                 ): void {
