@@ -34,5 +34,11 @@ if(strpos($rahkaranService,'string $headerTitle')===false || strpos($rahkaranSer
 if(strpos($rahkaranController,'price_monitor_ids')===false)$errors[]='Selected Pricing row IDs are not tracked through multi-item registration';
 if(strpos($rahkaranController,'$fee = ceil($fee);')===false || strpos($rahkaranController,"number_format(\$fee, 0, '.', '')")===false)$errors[]='Rahkaran controller does not round item fees upward to whole units';
 if(strpos($rahkaranService,'$fee = ceil($fee);')===false || strpos($rahkaranService,"number_format(\$fee, 0, '.', '')")===false)$errors[]='Rahkaran service does not enforce whole-unit fee rounding';
+$queueController=file_get_contents(__DIR__.'/../app/Controllers/PriceController.php');
+$queueView=file_get_contents(__DIR__.'/../views/prices/queue-content.php');
+$queueJs=file_get_contents(__DIR__.'/../assets/js/app.js');
+if(strpos($queueController,'selected_item_count')===false || strpos($queueView,'name="selected_item_count"')===false || strpos($queueJs,'selected_item_count')===false)$errors[]='Queue form does not verify that all selected products reached the server';
+if(strpos($queueController,'has_base_price')!==false || strpos($queueView,'has_base_price')!==false)$errors[]='Queue registration still rejects manually priced products without a historical base price';
+if(strpos($queueController,'(float) $priceText <= 0')===false)$errors[]='Queue registration does not validate a positive price for each selected product';
 if($errors){fwrite(STDERR,implode(PHP_EOL,$errors).PHP_EOL);exit(1);}
 echo "Static smoke test passed.".PHP_EOL;
