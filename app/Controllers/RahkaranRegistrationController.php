@@ -119,7 +119,11 @@ final class RahkaranRegistrationController
                 $idMarks = implode(',', array_fill(0, count($idBatch), '?'));
                 $latestSql = "WITH latest_approved AS (
                     SELECT m.PriceMonitorID,m.ProductCode,m.InquiryDate,m.CreatedDate,
-                           m.PaymentAgreementID,m.netamount,
+                           m.Source,m.PaymentAgreementID,m.netamount,
+                           CASE WHEN EXISTS (
+                               SELECT 1 FROM dbo.SupplierCO c
+                               WHERE LTRIM(RTRIM(CONVERT(nvarchar(255),c.listname)))=LTRIM(RTRIM(m.Source))
+                           ) THEN 1 ELSE 0 END AS IsCompanySource,
                            ROW_NUMBER() OVER (
                                PARTITION BY m.ProductCode,m.PaymentAgreementID
                                ORDER BY m.InquiryDate DESC,m.PriceMonitorID DESC
@@ -127,7 +131,7 @@ final class RahkaranRegistrationController
                     FROM dbo.ProductPriceMonitor AS m
                     WHERE ISNULL(m.Approved,0)=1
                 )
-                SELECT PriceMonitorID,ProductCode,InquiryDate,PaymentAgreementID,netamount
+                SELECT PriceMonitorID,ProductCode,InquiryDate,Source,IsCompanySource,PaymentAgreementID,netamount
                 FROM latest_approved
                 WHERE agreement_row_number=1
                   AND PriceMonitorID IN ($idMarks)";
@@ -162,15 +166,22 @@ final class RahkaranRegistrationController
                 $registeredKeys += $rahkaran->registeredProductAgreementKeys($pairBatch);
             }
 
-            // Group selected, still-unregistered agreements by exact InquiryDate second and net fee.
-            $groups = [];
+            // First build one item candidate per selected product/date/final-fee group.
+            // The common agreement set is then used to decide which candidates can
+            // safely share a PriceList header.
+            $productGroups = [];
             foreach ($selectedRows as $row) {
                 $code = trim((string)$row['ProductCode']);
                 $date = RahkaranRegistrationService::dateTimeString($row['InquiryDate']);
+                $source = trim((string)($row['Source'] ?? ''));
+                $isCompanySource = (int)($row['IsCompanySource'] ?? 0) === 1;
                 $agreementId = (int)$row['PaymentAgreementID'];
                 $registeredKey = $code . '|' . $date . '|' . $agreementId;
                 if (isset($registeredKeys[$registeredKey])) {
                     continue;
+                }
+                if ($isCompanySource && $source === '') {
+                    throw new \RuntimeException('نام منبع شرکت برای یکی از کالاهای انتخاب‌شده خالی است.');
                 }
 
                 $fee = (float)$row['netamount'];
@@ -178,50 +189,134 @@ final class RahkaranRegistrationController
                     throw new \RuntimeException('مبلغ خالص یکی از توافق‌های انتخاب‌شده معتبر نیست.');
                 }
                 $feeSql = number_format($fee, 6, '.', '');
-                $groupKey = $code . '|' . $date . '|' . $feeSql;
+                $sourceKey = function_exists('mb_strtolower')
+                    ? mb_strtolower($source, 'UTF-8')
+                    : strtolower($source);
+                $productGroupKey = hash('sha256', serialize([
+                    $isCompanySource ? 'company' : 'single',
+                    $sourceKey,
+                    $code,
+                    $date,
+                    $feeSql,
+                ]));
 
-                if (!isset($groups[$groupKey])) {
-                    $groups[$groupKey] = [
+                if (!isset($productGroups[$productGroupKey])) {
+                    $productGroups[$productGroupKey] = [
                         'code' => $code,
                         'date' => $date,
+                        'source' => $source,
+                        'source_key' => $sourceKey,
+                        'is_company_source' => $isCompanySource,
                         'fee' => $fee,
+                        'fee_sql' => $feeSql,
                         'agreements' => [],
                     ];
                 }
-                $groups[$groupKey]['agreements'][] = $agreementId;
+                $productGroups[$productGroupKey]['agreements'][$agreementId] = true;
+            }
+
+            if (!$productGroups) {
+                Security::redirect('/rahkaran/registration?registered=0&registration_error=already_registered');
+            }
+
+            // A company header is shared only by selected items with the same
+            // company source, exact InquiryDate timestamp and exact agreement set.
+            // Non-company sources retain the existing one-product-per-header behavior.
+            $groups = [];
+            foreach ($productGroups as $productGroup) {
+                $agreementIds = array_map('intval', array_keys($productGroup['agreements']));
+                sort($agreementIds);
+                if (!$agreementIds) {
+                    continue;
+                }
+
+                if ($productGroup['is_company_source']) {
+                    $headerKey = hash('sha256', serialize([
+                        'company',
+                        $productGroup['source_key'],
+                        $productGroup['date'],
+                        $agreementIds,
+                    ]));
+                } else {
+                    $headerKey = hash('sha256', serialize([
+                        'single',
+                        $productGroup['source_key'],
+                        $productGroup['code'],
+                        $productGroup['date'],
+                        $productGroup['fee_sql'],
+                        $agreementIds,
+                    ]));
+                }
+
+                if (!isset($groups[$headerKey])) {
+                    $groups[$headerKey] = [
+                        'source' => $productGroup['source'],
+                        'is_company_source' => $productGroup['is_company_source'],
+                        'date' => $productGroup['date'],
+                        'agreements' => $agreementIds,
+                        'items' => [],
+                        'product_codes' => [],
+                    ];
+                }
+
+                $code = $productGroup['code'];
+                if (isset($groups[$headerKey]['product_codes'][$code])) {
+                    $existingFee = $groups[$headerKey]['product_codes'][$code];
+                    if ($existingFee !== $productGroup['fee_sql']) {
+                        throw new \RuntimeException(
+                            'برای کالای ' . $code . ' در یک مجموعه توافق مشترک، مبلغ نهایی متناقض است؛ سربرگ ساخته نشد.'
+                        );
+                    }
+                    throw new \RuntimeException(
+                        'کالای تکراری در گروه ثبت شرکت شناسایی شد: ' . $code
+                    );
+                }
+
+                $groups[$headerKey]['product_codes'][$code] = $productGroup['fee_sql'];
+                $groups[$headerKey]['items'][] = [
+                    'code' => $code,
+                    'fee' => $productGroup['fee'],
+                ];
             }
 
             if (!$groups) {
                 Security::redirect('/rahkaran/registration?registered=0&registration_error=already_registered');
             }
 
-            $codes = array_values(array_unique(array_map(
-                static fn(array $group): string => $group['code'],
-                $groups
-            )));
+            $codes = [];
+            foreach ($groups as $group) {
+                foreach ($group['items'] as $item) {
+                    $codes[] = $item['code'];
+                }
+            }
+            $codes = array_values(array_unique($codes));
             $products = [];
             foreach (array_chunk($codes, 1000) as $codeBatch) {
                 $products += $rahkaran->productDetailsByCodes($codeBatch);
             }
 
             foreach ($groups as $group) {
-                $product = $products[$group['code']] ?? null;
-                if (!$product || (int)($product['ProductID'] ?? 0) <= 0
-                    || (int)($product['ProductUnitRef'] ?? 0) <= 0) {
-                    throw new \RuntimeException('کالا یا واحد پایه آن در راهکاران پیدا نشد: ' . $group['code']);
+                $items = [];
+                foreach ($group['items'] as $item) {
+                    $product = $products[$item['code']] ?? null;
+                    if (!$product || (int)($product['ProductID'] ?? 0) <= 0
+                        || (int)($product['ProductUnitRef'] ?? 0) <= 0) {
+                        throw new \RuntimeException('کالا یا واحد پایه آن در راهکاران پیدا نشد: ' . $item['code']);
+                    }
+                    $items[] = [
+                        'code' => $item['code'],
+                        'product_unit_ref' => (int)$product['ProductUnitRef'],
+                        'fee' => $item['fee'],
+                    ];
                 }
 
-                $agreementIds = array_values(array_unique($group['agreements']));
-                sort($agreementIds);
                 $result = $rahkaran->registerDraftGroup(
-                    $group['code'],
-                    (int)$product['ProductUnitRef'],
-                    $group['fee'],
-                    $agreementIds,
+                    $items,
+                    $group['agreements'],
                     $group['date']
                 );
                 if ((int)($result['State'] ?? 0) !== 1) {
-                    throw new \RuntimeException('ثبت پیش‌نویس تأیید نشد: ' . $group['code']);
+                    throw new \RuntimeException('ثبت پیش‌نویس تأیید نشد: ' . implode('، ', array_column($group['items'], 'code')));
                 }
                 $registeredCount++;
             }
@@ -362,20 +457,25 @@ final class RahkaranRegistrationController
                     $dateJalali .= ' ' . $time;
                 }
 
-                // Each exact product/inquiry timestamp may have multiple net-price groups.
-                // Payment agreements are grouped only when their final net amount matches.
+                // Keep company/source boundaries visible in the selectable preview.
+                // Agreements remain separate columns; selected products are merged into one
+                // header later only when company, exact timestamp and agreement set all match.
+                $source = trim((string)($row['Source'] ?? ''));
+                $sourceKey = function_exists('mb_strtolower')
+                    ? mb_strtolower($source, 'UTF-8')
+                    : strtolower($source);
                 $netAmount = (string) ($row['netamount'] ?? '0');
                 $netNumeric = (float) $netAmount;
                 $priceGroupKey = number_format($netNumeric, 6, '.', '');
-                // Payment agreements stay separate in the table; equal product/timestamp/fee rows
-                // form one registration group and create separate ResultRows under one header.
-                $groupKey = $code . '|' . $date . '|net:' . $priceGroupKey;
+                $groupKey = hash('sha256', serialize([$sourceKey, $code, $date, $priceGroupKey]));
 
                 if (!isset($items[$groupKey])) {
                     $items[$groupKey] = [
                         'key' => $groupKey,
                         'type' => $isQueue ? 'queue' : ($isBulk ? 'bulk' : 'list'),
                         'type_title' => $isQueue ? 'Queue' : ($isBulk ? 'Bulk' : 'List'),
+                        'source' => $source,
+                        'is_company_source' => (int)($row['IsCompanySource'] ?? 0) === 1,
                         'code' => $code,
                         'name' => (string) ($product['Name'] ?? ''),
                         'product_id' => (int) ($product['ProductID'] ?? 0),
