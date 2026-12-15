@@ -145,7 +145,7 @@ final class RahkaranRegistrationController
                     FROM dbo.ProductPriceMonitor AS m
                     WHERE ISNULL(m.Approved,0)=1
                 )
-                SELECT PriceMonitorID,ProductCode,InquiryDate,Source,IsCompanySource,PaymentAgreementID,netamount
+                SELECT PriceMonitorID,ProductCode,InquiryDate,CreatedDate,Source,IsCompanySource,PaymentAgreementID,netamount
                 FROM latest_approved
                 WHERE agreement_row_number=1
                   AND PriceMonitorID IN ($idMarks)";
@@ -167,8 +167,10 @@ final class RahkaranRegistrationController
             foreach ($selectedRows as $row) {
                 $code = trim((string)($row['ProductCode'] ?? ''));
                 $date = RahkaranRegistrationService::dateTimeString($row['InquiryDate'] ?? '');
+                $createdAt = RahkaranRegistrationService::dateTimeString($row['CreatedDate'] ?? '');
                 $agreementId = (int)($row['PaymentAgreementID'] ?? 0);
                 if ($code === '' || !RahkaranRegistrationService::isValidDateTimeString($date)
+                    || !RahkaranRegistrationService::isValidDateTimeString($createdAt)
                     || $agreementId <= 0 || !is_numeric($row['netamount'] ?? null)) {
                     throw new \RuntimeException('یکی از توافق‌های انتخاب‌شده دارای کد کالا، تاریخ، مبلغ یا شناسه توافق نامعتبر است.');
                 }
@@ -217,6 +219,7 @@ final class RahkaranRegistrationController
                     $productGroups[$productGroupKey] = [
                         'code' => $code,
                         'date' => $date,
+                        'created_at' => $createdAt,
                         'source' => $source,
                         'source_key' => $sourceKey,
                         'is_company_source' => $isCompanySource,
@@ -225,6 +228,9 @@ final class RahkaranRegistrationController
                         'agreements' => [],
                         'price_monitor_ids' => [],
                     ];
+                }
+                if ($createdAt < $productGroups[$productGroupKey]['created_at']) {
+                    $productGroups[$productGroupKey]['created_at'] = $createdAt;
                 }
                 $productGroups[$productGroupKey]['agreements'][$agreementId] = true;
                 $productGroups[$productGroupKey]['price_monitor_ids'][(int)$row['PriceMonitorID']] = true;
@@ -257,11 +263,16 @@ final class RahkaranRegistrationController
                         'source' => $productGroup['source'],
                         'is_company_source' => $productGroup['is_company_source'],
                         'date' => $productGroup['date'],
+                        'created_at' => $productGroup['created_at'],
                         'agreements' => $agreementIds,
                         'items' => [],
                         'product_codes' => [],
                         'price_monitor_ids' => [],
                     ];
+                }
+
+                if ($productGroup['created_at'] < $groups[$headerKey]['created_at']) {
+                    $groups[$headerKey]['created_at'] = $productGroup['created_at'];
                 }
 
                 $code = $productGroup['code'];
@@ -322,7 +333,7 @@ final class RahkaranRegistrationController
                 }
 
                 $jalaliDate = str_replace('/', '-', Jalali::fromGregorian(substr($group['date'], 0, 10)));
-                $time = substr($group['date'], 11, 8);
+                $time = substr($group['created_at'], 11, 8);
                 $hour = (string)(int)substr($time, 0, 2);
                 $headerTitle = trim($group['source']) . ' ' . $jalaliDate . ' ' . $hour . substr($time, 2);
 
