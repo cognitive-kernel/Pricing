@@ -32,7 +32,7 @@ if(strpos($rahkaranController,"\$productGroup['source_key']")===false || strpos(
 if(strpos($rahkaranController,"Jalali::fromGregorian(substr(\$group['date'], 0, 10))")===false || strpos($rahkaranController,"\$headerTitle = trim(\$group['source'])")===false)$errors[]='Rahkaran header title is missing company/date/time';
 if(strpos($rahkaranService,'string $headerTitle')===false || strpos($rahkaranService,'@PriceListTitle=CONVERT(nvarchar(256), @PriceListTitlePrefix);')===false)$errors[]='Rahkaran header title is not dynamically applied';
 if(strpos($rahkaranController,'price_monitor_ids')===false)$errors[]='Selected Pricing row IDs are not tracked through multi-item registration';
-if(strpos($rahkaranController,'$fee = ceil($fee);')===false || strpos($rahkaranController,"number_format($fee, 0, '.', '')")===false)$errors[]='Rahkaran controller does not round item fees upward to whole units';
-if(strpos($rahkaranService,'$fee = ceil($fee);')===false || strpos($rahkaranService,"number_format($fee, 0, '.', '')")===false)$errors[]='Rahkaran service does not enforce whole-unit fee rounding';
+if(strpos($rahkaranController,'$fee = ceil($fee);')===false || strpos($rahkaranController,"number_format(\$fee, 0, '.', '')")===false)$errors[]='Rahkaran controller does not round item fees upward to whole units';
+if(strpos($rahkaranService,'$fee = ceil($fee);')===false || strpos($rahkaranService,"number_format(\$fee, 0, '.', '')")===false)$errors[]='Rahkaran service does not enforce whole-unit fee rounding';
 if($errors){fwrite(STDERR,implode(PHP_EOL,$errors).PHP_EOL);exit(1);}
 echo "Static smoke test passed.".PHP_EOL;
