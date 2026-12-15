@@ -430,7 +430,7 @@ final class RahkaranRegistrationService
         // V6 formats this assignment across multiple lines. Match SQL whitespace
         // instead of relying on one exact line layout, then remove the number suffix.
         $sql = preg_replace(
-            '/SET\\s+@PriceListTitle\\s*=\\s*CONVERT\\s*\\(\\s*nvarchar\\s*\\(\\s*256\\s*\\)\\s*,\\s*CONCAT\\s*\\(\\s*@PriceListTitlePrefix\\s*,\\s*N\\'-\\',\\s*@PriceListNumber\\s*\\)\\s*\\)\\s*;/i',
+            "/SET\\\\s+@PriceListTitle\\\\s*=\\\\s*CONVERT\\\\s*\\\\(\\\\s*nvarchar\\\\s*\\\\(\\\\s*256\\\\s*\\\\)\\\\s*,\\\\s*CONCAT\\\\s*\\\\(\\\\s*@PriceListTitlePrefix\\\\s*,\\\\s*N'-',\\\\s*@PriceListNumber\\\\s*\\\\)\\\\s*\\\\)\\\\s*;/i",
             'SET @PriceListTitle=CONVERT(nvarchar(256), @PriceListTitlePrefix);',
             $sql,
             1,
