@@ -338,7 +338,17 @@ final class RahkaranRegistrationController
                 $jalaliDate = str_replace('/', '-', Jalali::fromGregorian(substr($group['date'], 0, 10)));
                 $time = substr($group['created_at'], 11, 8);
                 $hour = (string)(int)substr($time, 0, 2);
-                $headerTitle = trim($group['source']) . ' ' . $jalaliDate . ' ' . $hour . substr($time, 2);
+
+                // Make each header title unique for its exact product/fee and agreement set.
+                // Sorting keeps the fingerprint stable regardless of submitted row order.
+                $itemIdentity = $group['product_codes'];
+                ksort($itemIdentity, SORT_STRING);
+                $groupFingerprint = strtoupper(substr(hash('sha256', serialize([
+                    $group['agreements'],
+                    $itemIdentity,
+                ])), 0, 10));
+                $headerTitle = trim($group['source']) . ' ' . $jalaliDate . ' ' . $hour . substr($time, 2)
+                    . ' G' . $groupFingerprint;
 
                 $result = $rahkaran->registerDraftGroup(
                     $items,
