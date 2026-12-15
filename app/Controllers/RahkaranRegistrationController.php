@@ -43,8 +43,13 @@ final class RahkaranRegistrationController
             FROM dbo.ProductPriceMonitor AS m
             WHERE ISNULL(m.Approved,0)=1
         )
-        SELECT PriceMonitorID FROM latest_approved
-        WHERE agreement_row_number=1 AND PriceMonitorID IN ($marks)";
+        SELECT m.PriceMonitorID FROM latest_approved m
+        WHERE m.agreement_row_number=1
+          AND m.PriceMonitorID IN ($marks)
+          AND NOT EXISTS (
+              SELECT 1 FROM dbo.rahkaran_registration_completed c
+              WHERE c.price_monitor_id=m.PriceMonitorID
+          )";
         $stmt = $pdo->prepare($sql);
         $stmt->execute($ids);
         $foundIds = array_map(
@@ -110,6 +115,15 @@ final class RahkaranRegistrationController
                 $rejectedCheck->execute($idBatch);
                 if ((int) $rejectedCheck->fetchColumn() > 0) {
                     throw new \RuntimeException('موارد ردشده قابل ثبت در راهکاران نیستند؛ صفحه را تازه‌سازی کنید.');
+                }
+
+                $completedCheck = $pricing->prepare(
+                    'SELECT COUNT_BIG(*) FROM dbo.rahkaran_registration_completed WHERE price_monitor_id IN ('
+                    . implode(',', array_fill(0, count($idBatch), '?')) . ')'
+                );
+                $completedCheck->execute($idBatch);
+                if ((int) $completedCheck->fetchColumn() > 0) {
+                    throw new \RuntimeException('بعضی از موارد قبلاً در راهکاران ثبت شده‌اند؛ صفحه را تازه‌سازی کنید.');
                 }
             }
 
@@ -210,9 +224,11 @@ final class RahkaranRegistrationController
                         'fee' => $fee,
                         'fee_sql' => $feeSql,
                         'agreements' => [],
+                        'price_monitor_ids' => [],
                     ];
                 }
                 $productGroups[$productGroupKey]['agreements'][$agreementId] = true;
+                $productGroups[$productGroupKey]['price_monitor_ids'][(int)$row['PriceMonitorID']] = true;
             }
 
             if (!$productGroups) {
@@ -256,6 +272,7 @@ final class RahkaranRegistrationController
                         'agreements' => $agreementIds,
                         'items' => [],
                         'product_codes' => [],
+                        'price_monitor_ids' => [],
                     ];
                 }
 
@@ -273,10 +290,16 @@ final class RahkaranRegistrationController
                 }
 
                 $groups[$headerKey]['product_codes'][$code] = $productGroup['fee_sql'];
+                $itemMonitorIds = array_map('intval', array_keys($productGroup['price_monitor_ids']));
+                sort($itemMonitorIds);
                 $groups[$headerKey]['items'][] = [
                     'code' => $code,
                     'fee' => $productGroup['fee'],
+                    'price_monitor_ids' => $itemMonitorIds,
                 ];
+                foreach ($itemMonitorIds as $monitorId) {
+                    $groups[$headerKey]['price_monitor_ids'][$monitorId] = true;
+                }
             }
 
             if (!$groups) {
@@ -315,10 +338,49 @@ final class RahkaranRegistrationController
                     $group['agreements'],
                     $group['date']
                 );
-                if ((int)($result['State'] ?? 0) !== 1) {
+                if ((int)($result['State'] ?? 0) !== 1
+                    || (int)($result['PriceListID'] ?? 0) <= 0
+                    || trim((string)($result['PriceListNumber'] ?? '')) === '') {
                     throw new \RuntimeException('ثبت پیش‌نویس تأیید نشد: ' . implode('، ', array_column($group['items'], 'code')));
                 }
+
+                // Rahkaran commit has succeeded. Count it before local persistence
+                // so a local-history failure is reported as a partial completion,
+                // never as if the remote PriceList had not been created.
                 $registeredCount++;
+                $completedIds = array_map('intval', array_keys($group['price_monitor_ids']));
+                sort($completedIds);
+                if (!$completedIds) {
+                    throw new \RuntimeException('شناسه ردیف‌های Pricing برای ثبت موفق در راهکاران موجود نیست.');
+                }
+
+                Database::transaction(static function (\\PDO $transaction) use (
+                    $completedIds,
+                    $result
+                ): void {
+                    $insert = $transaction->prepare(
+                        "IF NOT EXISTS (
+                            SELECT 1
+                            FROM dbo.rahkaran_registration_completed WITH (UPDLOCK,HOLDLOCK)
+                            WHERE price_monitor_id = ?
+                        )
+                        INSERT INTO dbo.rahkaran_registration_completed
+                            (price_monitor_id,registered_by,registered_at,rahkaran_price_list_id,rahkaran_price_list_number)
+                        VALUES (?, ?, SYSDATETIME(), ?, ?)"
+                    );
+                    $userId = Auth::userId();
+                    $priceListId = (int)$result['PriceListID'];
+                    $priceListNumber = trim((string)$result['PriceListNumber']);
+                    foreach ($completedIds as $monitorId) {
+                        $insert->execute([
+                            $monitorId,
+                            $monitorId,
+                            $userId,
+                            $priceListId,
+                            $priceListNumber,
+                        ]);
+                    }
+                });
             }
         } catch (\Throwable $e) {
             error_log('Rahkaran V6 registration failed: ' . $e->getMessage());
@@ -381,6 +443,8 @@ final class RahkaranRegistrationController
 
         $rejectedStmt = $pdo->query('SELECT price_monitor_id FROM dbo.rahkaran_registration_rejections');
         $rejectedIds = array_fill_keys(array_map('intval', $rejectedStmt->fetchAll(\PDO::FETCH_COLUMN)), true);
+        $completedStmt = $pdo->query('SELECT price_monitor_id FROM dbo.rahkaran_registration_completed');
+        $completedIds = array_fill_keys(array_map('intval', $completedStmt->fetchAll(\PDO::FETCH_COLUMN)), true);
 
         $items = [];
         $connectionStatus = null;
@@ -430,7 +494,8 @@ final class RahkaranRegistrationController
             }
 
             foreach ($rows as $row) {
-                if (isset($rejectedIds[(int) ($row['PriceMonitorID'] ?? 0)])) {
+                $monitorId = (int)($row['PriceMonitorID'] ?? 0);
+                if (isset($rejectedIds[$monitorId]) || isset($completedIds[$monitorId])) {
                     continue;
                 }
                 $code = trim((string) ($row['ProductCode'] ?? ''));
