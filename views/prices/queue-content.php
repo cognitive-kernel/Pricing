@@ -51,6 +51,7 @@
 
     <form method="post" action="/pricing/public/prices/queue-save" id="queue-price-form">
         <input type="hidden" name="_csrf" value="<?= Security::e(Security::csrf()) ?>">
+        <input type="hidden" name="selected_item_count" value="0">
         <input type="hidden" name="list_code" value="<?= Security::e($selectedCode) ?>">
         <input type="hidden" name="list_name" value="<?= Security::e($selectedListName ?? '') ?>">
     <div class="card mb-3">
@@ -133,7 +134,6 @@
                     <tr class="queue-price-row" data-base-price="<?= ($member['latest_price'] ?? null) !== null ? Security::e((string) $member['latest_price']) : '' ?>" data-product-code="<?= Security::e((string) ($member['code'] ?? '')) ?>">
                         <td>
                             <input type="checkbox" class="queue-item-select" name="items[<?= Security::e((string) ($member['code'] ?? '')) ?>][selected]" value="1" aria-label="انتخاب کالا <?= Security::e((string) ($member['code'] ?? '')) ?>">
-                            <input type="hidden" name="items[<?= Security::e((string) ($member['code'] ?? '')) ?>][has_base_price]" value="<?= ($member['latest_price'] ?? null) !== null && (float) $member['latest_price'] > 0 ? '1' : '0' ?>">
                             <input type="hidden" name="items[<?= Security::e((string) ($member['code'] ?? '')) ?>][based_on_price_monitor_id]" value="<?= (int) ($member['latest_price_monitor_id'] ?? 0) ?>">
                         </td>
                         <td><?= Security::e((string) ($member['code'] ?? '')) ?></td>
