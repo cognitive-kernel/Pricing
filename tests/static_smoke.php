@@ -18,6 +18,10 @@ if(strpos($rahkaranController,'rahkaran_registration_rejections')===false)$error
 if(strpos($migration,'rahkaran_registration_rejections')===false)$errors[]='Missing Rahkaran rejection migration';
 if(strpos($rahkaranController,'rahkaran_registration_completed')===false)$errors[]='Missing persisted Rahkaran completion handling';
 if(strpos($migration,'rahkaran_registration_completed')===false)$errors[]='Missing Rahkaran completion migration';
+$schema=file_get_contents(__DIR__.'/../database/schema.sql');
+if(strpos($schema,'rahkaran_registration_completed')===false)$errors[]='Missing Rahkaran completion schema';
+if(strpos($rahkaranController,'isset($completedIds[$monitorId])')===false)$errors[]='Completed Rahkaran rows are not excluded from preview';
+if(strpos($rahkaranController,'isset($rejectedIds[$monitorId])')===false)$errors[]='Rejected Rahkaran rows are not excluded from preview';
 $rahkaranService=file_get_contents(__DIR__.'/../app/Services/RahkaranRegistrationService.php');
 if(strpos($rahkaranService,'array $items')===false)$errors[]='Rahkaran registration service does not accept multiple PriceList items';
 if(strpos($rahkaranController,'price_monitor_ids')===false)$errors[]='Selected Pricing row IDs are not tracked through multi-item registration';
