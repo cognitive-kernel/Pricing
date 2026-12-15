@@ -205,7 +205,9 @@ final class RahkaranRegistrationController
                 if (!is_finite($fee) || $fee <= 0) {
                     throw new \RuntimeException('مبلغ خالص یکی از توافق‌های انتخاب‌شده معتبر نیست.');
                 }
-                $feeSql = number_format($fee, 6, '.', '');
+                // Rahkaran prices must be whole units; any fractional amount rounds upward.
+                $fee = ceil($fee);
+                $feeSql = number_format($fee, 0, '.', '');
                 $sourceKey = function_exists('mb_strtolower')
                     ? mb_strtolower($source, 'UTF-8')
                     : strtolower($source);
