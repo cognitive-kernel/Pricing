@@ -33,6 +33,9 @@ if(strpos($rahkaranController,"Jalali::fromGregorian(substr(\$group['date'], 0, 
 if(strpos($rahkaranService,'string $headerTitle')===false || strpos($rahkaranService,'@PriceListTitle=CONVERT(nvarchar(256), @PriceListTitlePrefix);')===false)$errors[]='Rahkaran header title is not dynamically applied';
 if(strpos($rahkaranController,'price_monitor_ids')===false)$errors[]='Selected Pricing row IDs are not tracked through multi-item registration';
 if(strpos($rahkaranController,'$fee = ceil($fee);')===false || strpos($rahkaranController,"number_format(\$fee, 0, '.', '')")===false)$errors[]='Rahkaran controller does not round item fees upward to whole units';
+if(strpos($rahkaranController,"$groupFingerprint = strtoupper(substr(hash('sha256', serialize([")===false || strpos($rahkaranController,"' G' . $groupFingerprint")===false)$errors[]='Rahkaran header title is missing its stable group fingerprint';
+$rahkaranView=file_get_contents(__DIR__.'/../views/rahkaran/registration-content.php');
+if(strpos($rahkaranView,"'ثبت در راهکاران'")===false || strpos($rahkaranView,'ثبت گروه‌های انتخاب‌شده در دیتابیس تست راهکاران')!==false)$errors[]='Rahkaran registration button label is not updated';
 if(strpos($rahkaranService,'$fee = ceil($fee);')===false || strpos($rahkaranService,"number_format(\$fee, 0, '.', '')")===false)$errors[]='Rahkaran service does not enforce whole-unit fee rounding';
 $queueController=file_get_contents(__DIR__.'/../app/Controllers/PriceController.php');
 $queueView=file_get_contents(__DIR__.'/../views/prices/queue-content.php');
