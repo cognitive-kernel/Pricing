@@ -326,6 +326,9 @@ final class RahkaranRegistrationService
                 throw new RuntimeException('ورودی یکی از کالاها، واحد یا مبلغ نهایی معتبر نیست.');
             }
 
+            // Enforce whole-unit prices at the final registration boundary as well.
+            $fee = ceil($fee);
+
             $itemKey = serialize([$productCode, $productUnitRef]);
             if (isset($seenItems[$itemKey])) {
                 throw new RuntimeException('یک کالا/واحد بیش از یک بار در یک سربرگ انتخاب شده است.');
@@ -343,7 +346,7 @@ final class RahkaranRegistrationService
                 'product_unit_ref' => $productUnitRef,
                 'fee' => $fee,
                 'quoted_code' => 'N' . $quotedCode,
-                'fee_sql' => number_format($fee, 6, '.', ''),
+                'fee_sql' => number_format($fee, 0, '.', ''),
             ];
         }
 
