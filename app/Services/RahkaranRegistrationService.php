@@ -307,7 +307,8 @@ final class RahkaranRegistrationService
     public function registerDraftGroup(
         array $items,
         array $paymentAgreementIds,
-        string $inquiryDate
+        string $inquiryDate,
+        string $headerTitle
     ): array {
         if (!$items || count($items) > 1000) {
             throw new RuntimeException('تعداد کالاهای سربرگ خالی یا بیش از حد مجاز است.');
@@ -365,6 +366,11 @@ final class RahkaranRegistrationService
         if (!$dateObject) {
             throw new RuntimeException('تبدیل تاریخ استعلام به تاریخ میلادی ناموفق بود.');
         }
+        $headerTitle = trim($headerTitle);
+        $titleLength = function_exists('mb_strlen') ? mb_strlen($headerTitle, 'UTF-8') : strlen($headerTitle);
+        if ($headerTitle === '' || $titleLength > 200) {
+            throw new RuntimeException('عنوان سربرگ باید نام شرکت و زمان استعلام معتبر و حداکثر ۲۰۰ نویسه باشد.');
+        }
 
         $sqlFile = BASE_PATH . '/database/queries/rahkaran_price_list_multi_item_autonumber_test_v6.sql';
         $sql = @file_get_contents($sqlFile);
@@ -398,9 +404,10 @@ final class RahkaranRegistrationService
             1,
             $dateCount
         );
+        $quotedHeaderTitle = str_replace("'", "''", $headerTitle);
         $sql = preg_replace(
             "/@PriceListTitlePrefix nvarchar\\(200\\) = N'Pricing-AUTO-TEST-4ITEM-PA20'/",
-            "@PriceListTitlePrefix nvarchar(200) = N'Pricing-AUTO-TEST'",
+            "@PriceListTitlePrefix nvarchar(200) = N'" . $quotedHeaderTitle . "'",
             $sql,
             1,
             $titleCount
@@ -420,8 +427,16 @@ final class RahkaranRegistrationService
             $agreementsCount
         );
 
+        $sql = str_replace(
+            "SET @PriceListTitle=CONVERT(nvarchar(256), CONCAT(@PriceListTitlePrefix, N'-', @PriceListNumber));",
+            "SET @PriceListTitle=CONVERT(nvarchar(256), @PriceListTitlePrefix);",
+            $sql,
+            $titleExpressionCount
+        );
+
         if ($commitCount !== 1 || $allowCount !== 1 || $singleCount !== 1
-            || $dateCount !== 1 || $titleCount !== 1 || $itemsCount !== 1 || $agreementsCount !== 1) {
+            || $dateCount !== 1 || $titleCount !== 1 || $titleExpressionCount !== 1
+            || $itemsCount !== 1 || $agreementsCount !== 1) {
             throw new RuntimeException('ساختار اسکریپت V6 با نسخه مورد انتظار مطابقت ندارد؛ ثبت متوقف شد.');
         }
 
