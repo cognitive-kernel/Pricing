@@ -297,20 +297,53 @@ final class RahkaranRegistrationService
     }
 
     /**
-     * Execute the user's V6 test-clone script for one product/price group.
-     * The script itself enforces IT-Soleymani/Rahkaran_sg3 and commits only
-     * because this application action is an explicit registration request.
+     * Execute the tested V6 script for one PriceList header.
+     * A header may contain multiple products and a shared set of payment agreements.
+     * The V6 numbering, reservation, lock and transaction logic is kept in the SQL script.
+     *
+     * @param array<int, array{code:string,product_unit_ref:int,fee:float}> $items
+     * @param array<int, int> $paymentAgreementIds Shared by every item in this header.
      */
     public function registerDraftGroup(
-        string $productCode,
-        int $productUnitRef,
-        float $fee,
+        array $items,
         array $paymentAgreementIds,
         string $inquiryDate
     ): array {
-        $productCode = trim($productCode);
-        if ($productCode === '' || strlen($productCode) > 100 || $productUnitRef <= 0 || !is_finite($fee) || $fee <= 0) {
-            throw new RuntimeException('ورودی کالا، واحد یا مبلغ نهایی معتبر نیست.');
+        if (!$items || count($items) > 1000) {
+            throw new RuntimeException('تعداد کالاهای سربرگ خالی یا بیش از حد مجاز است.');
+        }
+
+        $normalizedItems = [];
+        $seenItems = [];
+        foreach (array_values($items) as $index => $item) {
+            $productCode = trim((string)($item['code'] ?? ''));
+            $productUnitRef = (int)($item['product_unit_ref'] ?? 0);
+            $fee = (float)($item['fee'] ?? 0);
+
+            if ($productCode === '' || strlen($productCode) > 100
+                || $productUnitRef <= 0 || !is_finite($fee) || $fee <= 0) {
+                throw new RuntimeException('ورودی یکی از کالاها، واحد یا مبلغ نهایی معتبر نیست.');
+            }
+
+            $itemKey = serialize([$productCode, $productUnitRef]);
+            if (isset($seenItems[$itemKey])) {
+                throw new RuntimeException('یک کالا/واحد بیش از یک بار در یک سربرگ انتخاب شده است.');
+            }
+            $seenItems[$itemKey] = true;
+
+            $quotedCode = $this->pdo->quote($productCode);
+            if (!is_string($quotedCode) || $quotedCode === '') {
+                throw new RuntimeException('کد یکی از کالاها برای ساخت دستور ثبت معتبر نیست.');
+            }
+
+            $normalizedItems[] = [
+                'line_no' => $index + 1,
+                'code' => $productCode,
+                'product_unit_ref' => $productUnitRef,
+                'fee' => $fee,
+                'quoted_code' => 'N' . $quotedCode,
+                'fee_sql' => number_format($fee, 6, '.', ''),
+            ];
         }
 
         $agreements = array_values(array_unique(array_filter(
@@ -319,7 +352,7 @@ final class RahkaranRegistrationService
         )));
         sort($agreements);
         if (!$agreements) {
-            throw new RuntimeException('هیچ توافق پرداخت معتبری انتخاب نشده است.');
+            throw new RuntimeException('هیچ توافق پرداخت معتبری برای سربرگ انتخاب نشده است.');
         }
 
         $date = self::dateTimeString($inquiryDate);
@@ -339,10 +372,16 @@ final class RahkaranRegistrationService
             throw new RuntimeException('فایل SQL آزموده‌شده V6 در مخزن موجود نیست.');
         }
 
-        $quotedCode = 'N' . $this->pdo->quote($productCode);
-        $feeSql = number_format($fee, 6, '.', '');
+        $itemValues = [];
+        foreach ($normalizedItems as $item) {
+            $itemValues[] = '(' . $item['line_no'] . ','
+                . $item['quoted_code'] . ','
+                . $item['product_unit_ref'] . ','
+                . $item['fee_sql'] . ')';
+        }
         $itemInsert = 'INSERT INTO @Items([LineNo],ProductCode,ProductUnitRef,Fee) VALUES '
-            . '(1,' . $quotedCode . ',' . $productUnitRef . ',' . $feeSql . ');';
+            . implode(',' . PHP_EOL . '    ', $itemValues) . ';';
+
         $agreementValues = implode(',', array_map(
             static fn(int $id): string => '(' . $id . ')',
             $agreements
