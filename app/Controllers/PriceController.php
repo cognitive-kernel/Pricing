@@ -648,6 +648,24 @@ final class PriceController
         $listName = trim((string) ($_POST['list_name'] ?? ''));
         $agreementIds = array_values(array_unique(array_filter(array_map('intval', (array) ($_POST['payment_agreement_ids'] ?? [])), static fn(int $agreementId): bool => $agreementId > 0)));
         $items = $_POST['items'] ?? [];
+        $expectedSelectedCount = filter_var($_POST['selected_item_count'] ?? 0, FILTER_VALIDATE_INT);
+        $receivedSelectedCount = 0;
+        if (is_array($items)) {
+            foreach ($items as $submittedItem) {
+                if (is_array($submittedItem) && !empty($submittedItem['selected'])) {
+                    $receivedSelectedCount++;
+                }
+            }
+        }
+        if ($expectedSelectedCount !== false && $expectedSelectedCount > 0
+            && $receivedSelectedCount !== $expectedSelectedCount) {
+            $fail(
+                'از ' . $expectedSelectedCount . ' کالای انتخاب‌شده، اطلاعات فقط ' . $receivedSelectedCount
+                . ' کالا به سرور رسیده است. محدودیت ارسال فرم (max_input_vars) یا بارگذاری صفحه را بررسی کنید.',
+                'items'
+            );
+            return;
+        }
         $firstAdjustment = (string) ($_POST['first_adjustment'] ?? 'increase');
         $firstValue = (float) ($_POST['first_value'] ?? 0);
         $secondValue = (float) ($_POST['second_value'] ?? 0);
@@ -683,8 +701,7 @@ final class PriceController
         $pdo->beginTransaction();
         foreach ($items as $code => $item) {
             if (!is_array($item) || empty($item['selected'])) continue;
-            // Do not create a monitoring record for products that had no source price when the queue loaded.
-            if ((string) ($item['has_base_price'] ?? '0') !== '1') continue;
+            // A manually entered price is valid even when no historical base price exists.
             $code = trim((string) $code);
             $baseMonitorId = max(0, (int) ($item['based_on_price_monitor_id'] ?? 0));
             if ($baseMonitorId > 0) {
@@ -695,11 +712,14 @@ final class PriceController
                 }
             }
             $priceText = str_replace(',', '', trim((string) ($item['price'] ?? '')));
-            // Selected rows with an empty or zero price are optional and must not be inserted.
-            if ($priceText === '' || (is_numeric($priceText) && (float) $priceText == 0.0)) continue;
             $dateText = trim((string) ($item['inquiry_date'] ?? ''));
-            if ($code === '' || !is_numeric($priceText) || (float) $priceText < 0 || $dateText === '') {
-                $fail('قیمت و تاریخ رصد برای هر کالای انتخاب‌شده الزامی است.', 'items'); return;
+            if ($code === '' || $priceText === '' || !is_numeric($priceText)
+                || (float) $priceText <= 0 || $dateText === '') {
+                $fail(
+                    'برای کالای انتخاب‌شده ' . ($code !== '' ? $code : '[بدون کد]') . ' باید مبلغ مثبت و تاریخ معتبر وارد شود.',
+                    'items'
+                );
+                return;
             }
             try { $date = Jalali::toGregorian($dateText); }
             catch (\Throwable $e) { $fail('تاریخ رصد نامعتبر است.', 'items'); return; }
