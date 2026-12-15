@@ -16,5 +16,10 @@ $migration=file_get_contents(__DIR__.'/../database/migrate.php');
 if(strpos($rahkaranRoutes,'/rahkaran/registration/reject')===false)$errors[]='Missing Rahkaran rejection route';
 if(strpos($rahkaranController,'rahkaran_registration_rejections')===false)$errors[]='Missing persisted Rahkaran rejection handling';
 if(strpos($migration,'rahkaran_registration_rejections')===false)$errors[]='Missing Rahkaran rejection migration';
+if(strpos($rahkaranController,'rahkaran_registration_completed')===false)$errors[]='Missing persisted Rahkaran completion handling';
+if(strpos($migration,'rahkaran_registration_completed')===false)$errors[]='Missing Rahkaran completion migration';
+$rahkaranService=file_get_contents(__DIR__.'/../app/Services/RahkaranRegistrationService.php');
+if(strpos($rahkaranService,'array $items')===false)$errors[]='Rahkaran registration service does not accept multiple PriceList items';
+if(strpos($rahkaranController,'price_monitor_ids')===false)$errors[]='Selected Pricing row IDs are not tracked through multi-item registration';
 if($errors){fwrite(STDERR,implode(PHP_EOL,$errors).PHP_EOL);exit(1);}
 echo "Static smoke test passed.".PHP_EOL;
