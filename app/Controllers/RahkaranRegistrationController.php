@@ -335,30 +335,19 @@ final class RahkaranRegistrationController
                     ];
                 }
 
-                $agreementTitlesById = $rahkaran->paymentAgreementTitlesByIds($group['agreements']);
-                $agreementTitles = [];
-                foreach ($group['agreements'] as $agreementId) {
-                    $agreementTitle = trim((string)($agreementTitlesById[$agreementId] ?? ''));
-                    if ($agreementTitle === '') {
-                        throw new \RuntimeException('عنوان یکی از روش‌های تصفیه‌حساب در راهکاران پیدا نشد: ' . $agreementId);
-                    }
-                    $agreementTitles[] = $agreementTitle;
-                }
-
                 $jalaliDate = str_replace('/', '-', Jalali::fromGregorian(substr($group['date'], 0, 10)));
                 $time = substr($group['created_at'], 11, 8);
                 $hour = (string)(int)substr($time, 0, 2);
 
-                // Keep the existing unique fingerprint and timestamp; add the selected
-                // payment-agreement titles before the date/time in the PriceList title.
+                // Make each header title unique for its exact product/fee and agreement set.
+                // Sorting keeps the fingerprint stable regardless of submitted row order.
                 $itemIdentity = $group['product_codes'];
                 ksort($itemIdentity, SORT_STRING);
                 $groupFingerprint = strtoupper(substr(hash('sha256', serialize([
                     $group['agreements'],
                     $itemIdentity,
                 ])), 0, 10));
-                $headerTitle = trim($group['source']) . ' - ' . implode('، ', $agreementTitles)
-                    . ' - ' . $jalaliDate . ' ' . $hour . substr($time, 2)
+                $headerTitle = trim($group['source']) . ' ' . $jalaliDate . ' ' . $hour . substr($time, 2)
                     . ' G' . $groupFingerprint;
 
                 $result = $rahkaran->registerDraftGroup(
