@@ -599,7 +599,7 @@ final class RahkaranRegistrationController
 
         if (!RahkaranRegistrationService::isValidDateTimeString($date)
             || !RahkaranRegistrationService::isValidDateTimeString($createdAt)) {
-            throw new \\RuntimeException('تاریخ استعلام یا زمان ثبت آن معتبر نیست.');
+            throw new \RuntimeException('تاریخ استعلام یا زمان ثبت آن معتبر نیست.');
         }
 
         return substr($date, 0, 10) . ' ' . substr($createdAt, 11, 8);
