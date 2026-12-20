@@ -498,19 +498,6 @@ final class RahkaranRegistrationController
             }
             $registeredKeys = $rahkaran->registeredProductAgreementKeys($pairs);
 
-            // A newer registered date for a product supersedes older dates in this list.
-            $latestRegisteredDates = [];
-            try {
-                foreach (array_chunk($codes, 1000) as $codeBatch) {
-                    $latestRegisteredDates += $rahkaran->latestRegisteredProductDatesByCodes($codeBatch);
-                }
-            } catch (\Throwable $latestDateError) {
-                // A failure in the optional historical-date filter must not erase
-                // otherwise valid preview rows. Exact duplicate keys are still checked.
-                error_log('Rahkaran latest registered-date filter failed: ' . $latestDateError->getMessage());
-                $latestRegisteredDates = [];
-            }
-
             foreach ($rows as $row) {
                 $monitorId = (int)($row['PriceMonitorID'] ?? 0);
                 if (isset($rejectedIds[$monitorId]) || isset($completedIds[$monitorId])) {
@@ -525,9 +512,6 @@ final class RahkaranRegistrationController
                 $agreementId = (int) ($row['PaymentAgreementID'] ?? 0);
                 $key = $code . '|' . $date . '|' . $agreementId;
                 if (isset($registeredKeys[$key])) {
-                    continue;
-                }
-                if (isset($latestRegisteredDates[$code]) && $date < $latestRegisteredDates[$code]) {
                     continue;
                 }
                 $product = $products[$code] ?? [];
