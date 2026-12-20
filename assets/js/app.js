@@ -88,8 +88,38 @@ $(function(){
     const table=document.getElementById('queue-items-table');
     const stepsContainer=document.getElementById('queue-adjustment-steps');
     const addStepButton=document.getElementById('queue-add-adjustment-step');
+    const searchInput=document.getElementById('queue-items-search');
+    const searchCount=document.getElementById('queue-items-search-count');
     if(!table||!stepsContainer)return;
     const agreementOptions=Array.from(document.querySelectorAll('#queue-payment-agreement-options .queue-payment-agreement-option'));
+    const productRows=Array.from(table.querySelectorAll('tbody .queue-price-row'));
+    function normalizeProductSearch(value){
+      return String(value||'').toLocaleLowerCase('fa')
+        .replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
+        .replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
+        .replace(/[يى]/g,'ی').replace(/[ك]/g,'ک')
+        .replace(/[\\u200c\\u200f\\u200e]/g,'')
+        .replace(/\\s+/g,' ').trim();
+    }
+    function filterQueueProducts(){
+      const query=normalizeProductSearch(searchInput?.value||'');
+      let visible=0;
+      productRows.forEach(function(row){
+        const code=row.cells[1]?.textContent||row.dataset.productCode||'';
+        const name=row.cells[2]?.textContent||'';
+        const matches=!query||normalizeProductSearch(code+' '+name).includes(query);
+        row.hidden=!matches;
+        if(matches)visible++;
+      });
+      if(searchCount)searchCount.textContent=query
+        ? visible+' مورد از '+productRows.length+' مورد نمایش داده می‌شود'
+        : productRows.length+' کالا بارگذاری شده است.';
+    }
+    if(searchInput&&!searchInput._queueSearchBound){
+      searchInput._queueSearchBound=true;
+      searchInput.addEventListener('input',filterQueueProducts);
+    }
+    filterQueueProducts();
     const masterInquiryDate=document.getElementById('queue-master-inquiry-date');
     function syncInquiryDates(){
       if(!masterInquiryDate)return;
