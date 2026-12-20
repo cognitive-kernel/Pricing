@@ -36,24 +36,16 @@ $(function(){
 
   document.addEventListener('change',function(event){
     if(event.target && event.target.id==='queue-select-all'){
-      document.querySelectorAll('#queue-items-table .queue-item-select').forEach(function(box){
-        box.checked=event.target.checked;
-        const row=box.closest('.queue-price-row');
-        if(box.checked && typeof window.syncQueueSecondStageToRow==='function') window.syncQueueSecondStageToRow(row);
-        else if(!box.checked && typeof window.restoreQueueSecondStageRow==='function') window.restoreQueueSecondStageRow(row);
-      });
-      if(typeof window.renderQueuePricePreview==='function') window.renderQueuePricePreview();
-    } else if(event.target && event.target.classList.contains('queue-item-select')){
-      const row=event.target.closest('.queue-price-row');
-      if(event.target.checked && typeof window.syncQueueSecondStageToRow==='function') window.syncQueueSecondStageToRow(row);
-      else if(!event.target.checked && typeof window.restoreQueueSecondStageRow==='function') window.restoreQueueSecondStageRow(row);
+      document.querySelectorAll('#queue-items-table .queue-item-select').forEach(function(box){box.checked=event.target.checked;});
+      if(typeof window.renderQueuePricePreview==='function')window.renderQueuePricePreview();
+    }else if(event.target && event.target.classList.contains('queue-item-select')){
       const boxes=Array.from(document.querySelectorAll('#queue-items-table .queue-item-select'));
       const all=document.getElementById('queue-select-all');
       if(all){
-        all.checked=boxes.length>0 && boxes.every(function(box){return box.checked;});
-        all.indeterminate=boxes.some(function(box){return box.checked;}) && !all.checked;
+        all.checked=boxes.length>0&&boxes.every(function(box){return box.checked;});
+        all.indeterminate=boxes.some(function(box){return box.checked;})&&!all.checked;
       }
-      if(typeof window.renderQueuePricePreview==='function') window.renderQueuePricePreview();
+      if(typeof window.renderQueuePricePreview==='function')window.renderQueuePricePreview();
     }
   });
 
@@ -81,7 +73,7 @@ $(function(){
           const field=result.field||'form';
           if(field==='list'||field==='selection')document.getElementById('list-selection-search')?.classList.add('is-invalid');
           else if(field==='agreement')document.getElementById('queue-payment-agreement-options')?.classList.add('is-invalid');
-          else if(field==='adjustment')form.querySelector('#first-value')?.classList.add('is-invalid');
+          else if(field==='adjustment')form.querySelectorAll('.queue-adjustment-step input,.queue-adjustment-step select').forEach(el=>el.classList.add('is-invalid'));
           else if(field==='items')form.querySelectorAll('.queue-price-row input:not([type="hidden"])').forEach(el=>{if(el.closest('tr')?.querySelector('.queue-item-select')?.checked)el.classList.add('is-invalid');});
           throw new Error(result.message||'اطلاعات ارسالی معتبر نیست.');
         }
@@ -94,84 +86,87 @@ $(function(){
   }
   function initQueuePricePreview(){
     const table=document.getElementById('queue-items-table');
-    if(!table) return;
-    const firstType=document.getElementById('first-adjustment');
-    const firstValue=document.getElementById('first-value');
-    const secondType=document.getElementById('second-adjustment');
-    const secondValue=document.getElementById('second-value');
+    const stepsContainer=document.getElementById('queue-adjustment-steps');
+    const addStepButton=document.getElementById('queue-add-adjustment-step');
+    if(!table||!stepsContainer)return;
     const agreementOptions=Array.from(document.querySelectorAll('#queue-payment-agreement-options .queue-payment-agreement-option'));
     const masterInquiryDate=document.getElementById('queue-master-inquiry-date');
     function syncInquiryDates(){
-      if(!masterInquiryDate) return;
-      table.querySelectorAll('.queue-price-row input[name$="[inquiry_date]"]').forEach(function(input){input.value=masterInquiryDate.value;});
+      if(!masterInquiryDate)return;
+      table.querySelectorAll('.queue-price-row input[name$="[inquiry_date]"]').forEach(input=>{input.value=masterInquiryDate.value;});
     }
     if(masterInquiryDate){masterInquiryDate.addEventListener('input',syncInquiryDates);masterInquiryDate.addEventListener('change',syncInquiryDates);}
-    function adjust(price,type,percent){const factor=Math.max(0,Number.isFinite(percent)?percent:0)/100;return type==='decrease'?price*(1-factor):price*(1+factor);}
-    function money(value){return window.PriceNumberFormat?window.PriceNumberFormat.format(String(value)):value.toLocaleString('en-US',{maximumFractionDigits:2});}
-    function render(mode,targetRow){
+    function stepRows(){return Array.from(stepsContainer.querySelectorAll('.queue-adjustment-step'));}
+    function renumberSteps(){
+      stepRows().forEach(function(row,index){
+        row.dataset.stepIndex=String(index);
+        const label=row.querySelector('.form-label');
+        if(label)label.textContent='مرحله '+(index+1);
+        const type=row.querySelector('.queue-adjustment-type');
+        const percent=row.querySelector('.queue-adjustment-percent');
+        if(type)type.name='adjustment_steps['+index+'][type]';
+        if(percent)percent.name='adjustment_steps['+index+'][percent]';
+        const remove=row.querySelector('.queue-remove-adjustment-step');
+        if(remove)remove.disabled=stepRows().length===1;
+      });
+      if(addStepButton)addStepButton.disabled=stepRows().length>=100;
+    }
+    function createStep(){
+      const row=document.createElement('div');
+      row.className='row g-2 align-items-end queue-adjustment-step';
+      row.innerHTML='<div class="col-md-4"><label class="form-label"></label><select class="form-select queue-adjustment-type"><option value="increase">افزایش</option><option value="decrease">کاهش</option></select></div><div class="col-md-4"><label class="form-label">درصد</label><input class="form-control queue-adjustment-percent" type="number" min="0" step="any" inputmode="decimal" value="0" required></div><div class="col-md-2"><button type="button" class="btn btn-outline-danger queue-remove-adjustment-step">حذف مرحله</button></div>';
+      stepsContainer.appendChild(row);
+      renumberSteps();
+      render();
+    }
+    if(addStepButton)addStepButton.addEventListener('click',function(){if(stepRows().length<100)createStep();});
+    stepsContainer.addEventListener('click',function(event){
+      const button=event.target.closest('.queue-remove-adjustment-step');
+      if(!button||stepRows().length<=1)return;
+      button.closest('.queue-adjustment-step')?.remove();
+      renumberSteps();
+      render();
+    });
+    function adjustmentSteps(){
+      return stepRows().map(function(row){
+        return {type:row.querySelector('.queue-adjustment-type')?.value==='decrease'?'decrease':'increase',
+          percent:Math.max(0,Number.parseFloat(row.querySelector('.queue-adjustment-percent')?.value||'0')||0)};
+      });
+    }
+    function money(value){return window.PriceNumberFormat?window.PriceNumberFormat.format(String(value)):value.toLocaleString('en-US',{maximumFractionDigits:6});}
+    function render(targetRow){
       const rows=targetRow?[targetRow]:Array.from(table.querySelectorAll('.queue-price-row'));
+      const steps=adjustmentSteps();
       rows.forEach(function(row){
         const check=row.querySelector('.queue-item-select');
         const priceInput=row.querySelector('.queue-saved-price');
-        const grossCell=row.querySelector('.queue-gross-price');
         const finalCell=row.querySelector('.queue-final-price');
         const agreementCell=row.querySelector('.queue-agreement-title');
-        const agreementTitles=agreementOptions.filter(function(option){return option.checked;}).map(function(option){return option.nextElementSibling?.textContent.trim()||'';}).filter(Boolean);
-        if(agreementCell) agreementCell.textContent=agreementTitles.join('، ')||'—';
-        if(mode==='global'&&(!check||!check.checked)) return;
+        const agreementTitles=agreementOptions.filter(option=>option.checked).map(option=>option.nextElementSibling?.textContent.trim()||'').filter(Boolean);
+        if(agreementCell)agreementCell.textContent=agreementTitles.join('، ')||'—';
+        if(!check?.checked){if(finalCell)finalCell.textContent='—';return;}
         const enteredPrice=priceInput?(window.PriceNumberFormat?window.PriceNumberFormat.normalize(priceInput.value):priceInput.value.trim()):'';
-        if(enteredPrice===''||!Number.isFinite(Number(enteredPrice))){if(grossCell)grossCell.textContent='—';if(finalCell)finalCell.childNodes[0].textContent='—';return;}
-        const price=Number(enteredPrice);
-        const firstPercent=Math.max(0,Number.parseFloat(firstValue?.value||'0')||0);
-        const stageOne=adjust(price,firstType?.value||'increase',firstPercent);
-        const discount=Math.min(100,Math.max(0,Number.parseFloat(row.querySelector('.queue-discount')?.value||'0')||0));
-        const op=row.querySelector('.queue-operation')?.value==='0'?'0':'1';
-        const gross=stageOne;
-        const stageTwo=adjust(gross,op==='0'?'decrease':'increase',discount);
-        const agreementPercent=Math.max(0,Number.parseFloat(row.querySelector('.queue-agreement-percent')?.value||'0')||0);
-        const net=op==='1'?stageTwo+(stageTwo*agreementPercent/100):stageTwo-(stageTwo*agreementPercent/100);
-        if(grossCell)grossCell.textContent=money(gross);
-        if(finalCell)finalCell.childNodes[0].textContent=money(net);
+        if(enteredPrice===''||!Number.isFinite(Number(enteredPrice))){if(finalCell)finalCell.textContent='—';return;}
+        let amount=Number(enteredPrice);
+        steps.forEach(function(step){
+          const factor=step.percent/100;
+          amount=step.type==='decrease'?amount*(1-factor):amount*(1+factor);
+        });
+        if(finalCell)finalCell.textContent=Number.isFinite(amount)?money(amount):'—';
       });
     }
-    window.renderQueuePricePreview=function(){render('global');};
-    function syncSecondStageToSelectedRows(){
-      table.querySelectorAll('.queue-price-row').forEach(function(row){if(row.querySelector('.queue-item-select')?.checked)window.syncQueueSecondStageToRow(row);});
-      render('global');
-    }
-    window.syncQueueSecondStageToRow=function(row){
-      if(!row||!row.querySelector('.queue-item-select')?.checked)return;
-      const op=row.querySelector('.queue-operation');
-      const discountInput=row.querySelector('.queue-discount');
-      if(!row.dataset.queueSecondStageDefaultsSaved){
-        row.dataset.queueOriginalOperation=op?op.value:'';
-        row.dataset.queueOriginalDiscount=discountInput?discountInput.value:'';
-        row.dataset.queueOriginalGross=row.querySelector('.queue-gross-price')?.textContent||'—';
-        const finalCell=row.querySelector('.queue-final-price');
-        row.dataset.queueOriginalFinal=finalCell?.childNodes[0]?.textContent||'—';
-        row.dataset.queueSecondStageDefaultsSaved='1';
-      }
-      if(op)op.value=secondType?.value==='decrease'?'0':'1';
-      if(discountInput&&secondValue)discountInput.value=secondValue.value;
-      render('row',row);
-    };
-    window.restoreQueueSecondStageRow=function(row){
-      if(!row||row.dataset.queueSecondStageDefaultsSaved!=='1')return;
-      const op=row.querySelector('.queue-operation');
-      const discountInput=row.querySelector('.queue-discount');
-      if(op)op.value=row.dataset.queueOriginalOperation;
-      if(discountInput)discountInput.value=row.dataset.queueOriginalDiscount;
-      const grossCell=row.querySelector('.queue-gross-price');
-      const finalCell=row.querySelector('.queue-final-price');
-      if(grossCell)grossCell.textContent=row.dataset.queueOriginalGross||'—';
-      if(finalCell&&finalCell.childNodes[0])finalCell.childNodes[0].textContent=row.dataset.queueOriginalFinal||'—';
-    };
-    [firstType,firstValue,secondType,secondValue,...agreementOptions].filter(Boolean).forEach(function(control){control.addEventListener('input',function(){render('global');});control.addEventListener('change',function(){render('global');});});
-    if(secondType)secondType.addEventListener('change',syncSecondStageToSelectedRows);
-    if(secondValue){secondValue.addEventListener('input',syncSecondStageToSelectedRows);secondValue.addEventListener('change',syncSecondStageToSelectedRows);}
-    table.addEventListener('input',function(event){if(event.target.matches('.queue-saved-price,.queue-discount,.queue-agreement-percent')){const row=event.target.closest('.queue-price-row');if(row)render('row',row);}});
-    table.addEventListener('change',function(event){if(event.target.matches('.queue-saved-price,.queue-discount,.queue-operation,.queue-agreement-percent')){const row=event.target.closest('.queue-price-row');if(row)render('row',row);}});
-    render('global');
+    window.renderQueuePricePreview=function(){render();};
+    stepsContainer.addEventListener('input',render);
+    stepsContainer.addEventListener('change',render);
+    table.addEventListener('input',function(event){
+      if(event.target.matches('.queue-saved-price'))render(event.target.closest('.queue-price-row'));
+    });
+    table.addEventListener('change',function(event){
+      if(event.target.matches('.queue-saved-price'))render(event.target.closest('.queue-price-row'));
+    });
+    agreementOptions.forEach(function(option){option.addEventListener('change',render);});
+    renumberSteps();
+    render();
   }
 
   initQueuePricePreview();
