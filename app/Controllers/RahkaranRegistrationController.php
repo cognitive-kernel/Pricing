@@ -166,7 +166,7 @@ final class RahkaranRegistrationController
             $pairs = [];
             foreach ($selectedRows as $row) {
                 $code = trim((string)($row['ProductCode'] ?? ''));
-                $date = RahkaranRegistrationService::dateTimeString($row['InquiryDate'] ?? '');
+                $date = self::inquiryDateTimeString($row['InquiryDate'] ?? '', $row['CreatedDate'] ?? '');
                 $createdAt = RahkaranRegistrationService::dateTimeString($row['CreatedDate'] ?? '');
                 $agreementId = (int)($row['PaymentAgreementID'] ?? 0);
                 if ($code === '' || !RahkaranRegistrationService::isValidDateTimeString($date)
@@ -188,7 +188,7 @@ final class RahkaranRegistrationController
             $productGroups = [];
             foreach ($selectedRows as $row) {
                 $code = trim((string)$row['ProductCode']);
-                $date = RahkaranRegistrationService::dateTimeString($row['InquiryDate']);
+                $date = self::inquiryDateTimeString($row['InquiryDate'] ?? '', $row['CreatedDate'] ?? '');
                 $createdAt = RahkaranRegistrationService::dateTimeString($row['CreatedDate'] ?? '');
                 $source = trim((string)($row['Source'] ?? ''));
                 $isCompanySource = (int)($row['IsCompanySource'] ?? 0) === 1;
@@ -487,7 +487,7 @@ final class RahkaranRegistrationController
             $pairs = [];
             foreach ($rows as $row) {
                 $code = trim((string) ($row['ProductCode'] ?? ''));
-                $date = RahkaranRegistrationService::dateTimeString($row['InquiryDate'] ?? '');
+                $date = self::inquiryDateTimeString($row['InquiryDate'] ?? '', $row['CreatedDate'] ?? '');
                 if ($code !== '' && $date !== '') {
                     $pairs[] = [
                         'code' => $code,
@@ -504,7 +504,7 @@ final class RahkaranRegistrationController
                     continue;
                 }
                 $code = trim((string) ($row['ProductCode'] ?? ''));
-                $date = RahkaranRegistrationService::dateTimeString($row['InquiryDate'] ?? '');
+                $date = self::inquiryDateTimeString($row['InquiryDate'] ?? '', $row['CreatedDate'] ?? '');
                 if ($code === '' || $date === '') {
                     continue;
                 }
@@ -586,5 +586,22 @@ final class RahkaranRegistrationController
             'connectionError',
             'canRegister'
         ));
+    }
+
+    /**
+     * InquiryDate stores the calendar date; CreatedDate supplies its actual time.
+     * Use the combined timestamp consistently for preview, duplicate checks and Rahkaran.
+     */
+    private static function inquiryDateTimeString(mixed $inquiryDate, mixed $createdDate): string
+    {
+        $date = RahkaranRegistrationService::dateTimeString($inquiryDate);
+        $createdAt = RahkaranRegistrationService::dateTimeString($createdDate);
+
+        if (!RahkaranRegistrationService::isValidDateTimeString($date)
+            || !RahkaranRegistrationService::isValidDateTimeString($createdAt)) {
+            throw new \\RuntimeException('تاریخ استعلام یا زمان ثبت آن معتبر نیست.');
+        }
+
+        return substr($date, 0, 10) . ' ' . substr($createdAt, 11, 8);
     }
 }
