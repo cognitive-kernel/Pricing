@@ -156,15 +156,15 @@ $(function(){
       });
     }
     window.renderQueuePricePreview=function(){render();};
-    stepsContainer.addEventListener('input',render);
-    stepsContainer.addEventListener('change',render);
+    stepsContainer.addEventListener('input',function(){render();});
+    stepsContainer.addEventListener('change',function(){render();});
     table.addEventListener('input',function(event){
       if(event.target.matches('.queue-saved-price'))render(event.target.closest('.queue-price-row'));
     });
     table.addEventListener('change',function(event){
       if(event.target.matches('.queue-saved-price'))render(event.target.closest('.queue-price-row'));
     });
-    agreementOptions.forEach(function(option){option.addEventListener('change',render);});
+    agreementOptions.forEach(function(option){option.addEventListener('change',function(){render();});});
     renumberSteps();
     render();
   }
