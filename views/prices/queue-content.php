@@ -58,22 +58,33 @@
         <div class="card-header">تنظیم قیمت نهایی</div>
         <div class="card-body">
             <div class="row g-3 align-items-end">
-                <div class="col-md-3">
-                    <label for="first-adjustment" class="form-label">مرحله اول</label>
-                    <select id="first-adjustment" name="first_adjustment" class="form-select">
-                        <option value="increase" <?= $firstAdjustment === 'increase' ? 'selected' : '' ?>>افزایش</option>
-                        <option value="decrease" <?= $firstAdjustment === 'decrease' ? 'selected' : '' ?>>کاهش</option>
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label for="first-value" class="form-label">درصد افزایش یا کاهش</label>
-                    <input id="first-value" name="first_value" type="number" min="0" step="any" inputmode="decimal" class="form-control" value="<?= Security::e($firstValue) ?>">
+                <div class="col-12">
+                    <label class="form-label">مراحل تغییر قیمت</label>
+                    <div id="queue-adjustment-steps" class="d-flex flex-column gap-2">
+                        <div class="row g-2 align-items-end queue-adjustment-step" data-step-index="0">
+                            <div class="col-md-4">
+                                <label class="form-label">مرحله ۱</label>
+                                <select class="form-select queue-adjustment-type" name="adjustment_steps[0][type]">
+                                    <option value="increase">افزایش</option>
+                                    <option value="decrease">کاهش</option>
+                                </select>
+                            </div>
+                            <div class="col-md-4">
+                                <label class="form-label">درصد</label>
+                                <input class="form-control queue-adjustment-percent" name="adjustment_steps[0][percent]" type="number" min="0" step="any" inputmode="decimal" value="0" required>
+                            </div>
+                            <div class="col-md-2">
+                                <button type="button" class="btn btn-outline-danger queue-remove-adjustment-step" disabled>حذف مرحله</button>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="button" class="btn btn-outline-primary btn-sm mt-2" id="queue-add-adjustment-step">افزودن مرحله</button>
+                    <div class="form-text">هر مرحله روی نتیجه مرحله قبل اعمال می‌شود. حداکثر ۱۰۰ مرحله قابل تعریف است.</div>
                 </div>
                 <div class="col-md-3">
                     <label for="queue-master-inquiry-date" class="form-label">تاریخ رصد همه کالاها</label>
                     <input id="queue-master-inquiry-date" type="text" class="form-control form-control-sm jalali-date" style="max-width: 180px;" data-jalali-picker="true" autocomplete="off" inputmode="numeric" value="<?= Security::e($todayJalali) ?>" aria-describedby="queue-master-date-help">
                 </div>
-                <div class="w-100"></div>
                 <div class="col-md-6">
                     <label class="form-label">توافق پرداخت</label>
                     <div id="queue-payment-agreement-options" class="dropdown payment-agreement-list payment-agreement-dropdown" data-bs-auto-close="outside">
@@ -100,17 +111,6 @@
                     <div class="form-text">یک یا چند توافق پرداخت را انتخاب کنید؛ ثبت برای هر توافق انتخاب‌شده انجام می‌شود.</div>
                 </div>
                 <div class="col-md-3">
-                    <label for="second-adjustment" class="form-label">مرحله دوم</label>
-                    <select id="second-adjustment" class="form-select">
-                        <option value="increase" <?= $secondAdjustment === 'increase' ? 'selected' : '' ?>>افزایش</option>
-                        <option value="decrease" <?= $secondAdjustment === 'decrease' ? 'selected' : '' ?>>کاهش</option>
-                    </select>
-                </div>
-                <div class="col-md-3">
-                    <label for="second-value" class="form-label">درصد افزایش یا کاهش</label>
-                    <input id="second-value" name="second_value" type="number" min="0" step="any" inputmode="decimal" class="form-control" value="<?= Security::e($secondValue) ?>">
-                </div>
-                <div class="col-md-6">
                     <div class="small text-muted">ثبت فقط برای کالاهای انتخاب‌شده انجام می‌شود.</div>
                 </div>
             </div>
@@ -129,7 +129,7 @@
                 </thead>
                 <tbody>
                 <?php if (!$members): ?>
-                    <tr><td colspan="16" class="text-center">موردی برای نمایش وجود ندارد.</td></tr>
+                    <tr><td colspan="13" class="text-center">موردی برای نمایش وجود ندارد.</td></tr>
                 <?php else: foreach ($members as $member): ?>
                     <tr class="queue-price-row" data-base-price="<?= ($member['latest_price'] ?? null) !== null ? Security::e((string) $member['latest_price']) : '' ?>" data-product-code="<?= Security::e((string) ($member['code'] ?? '')) ?>">
                         <td>
@@ -144,10 +144,7 @@
                         <td><?= Security::e((string) ($selectedListName ?? '')) ?></td>
                         <td><input class="form-control queue-saved-price price-format" name="items[<?= Security::e((string) ($member['code'] ?? '')) ?>][price]" value="<?= ($member['latest_price'] ?? null) !== null ? Security::e((string) $member['latest_price']) : '' ?>" inputmode="decimal"></td>
                         <td><?= Security::e((string) ($member['latest_price_source'] ?? '')) ?: '—' ?></td>
-                        <td><input class="form-control queue-discount" type="number" min="0" max="100" step="0.01" name="items[<?= Security::e((string) ($member['code'] ?? '')) ?>][discount_percent]" value="0"></td>
-                        <td class="queue-gross-price">—</td>
-                        <td><select class="form-select queue-operation" name="items[<?= Security::e((string) ($member['code'] ?? '')) ?>][operation]"><option value="1">جمع</option><option value="0">منها</option></select></td>
-                        <td class="queue-final-price fw-bold">—<input type="hidden" class="queue-agreement-percent" name="items[<?= Security::e((string) ($member['code'] ?? '')) ?>][agreement_percent]" value="0"></td>
+                        <td class="queue-final-price fw-bold">—</td>
                         <td><?= Security::e((string) ($member['unit_name'] ?? '')) ?: (int) ($member['unit_id'] ?? 0) ?></td>
                         <td class="queue-agreement-title">—</td>
                         <td><?= Security::e($todayJalali) ?></td>
