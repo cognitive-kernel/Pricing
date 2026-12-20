@@ -133,7 +133,7 @@ $(function(){
           percent:Math.max(0,Number.parseFloat(row.querySelector('.queue-adjustment-percent')?.value||'0')||0)};
       });
     }
-    function money(value){return window.PriceNumberFormat?window.PriceNumberFormat.format(String(value)):value.toLocaleString('en-US',{maximumFractionDigits:6});}
+    function money(value){return Number(value).toLocaleString('en-US',{maximumFractionDigits:6});}
     function render(targetRow){
       const rows=targetRow?[targetRow]:Array.from(table.querySelectorAll('.queue-price-row'));
       const steps=adjustmentSteps();
