@@ -666,11 +666,24 @@ final class PriceController
             );
             return;
         }
-        $firstAdjustment = (string) ($_POST['first_adjustment'] ?? 'increase');
-        $firstValue = (float) ($_POST['first_value'] ?? 0);
-        $secondValue = (float) ($_POST['second_value'] ?? 0);
-        if (!in_array($firstAdjustment, ['increase', 'decrease'], true) || $firstValue < 0 || $secondValue < 0) {
-            $fail('درصدهای تنظیم قیمت نامعتبر است.', 'adjustment'); return;
+        $adjustmentSteps = $_POST['adjustment_steps'] ?? [];
+        if (!is_array($adjustmentSteps) || count($adjustmentSteps) < 1 || count($adjustmentSteps) > 100) {
+            $fail('حداقل یک مرحله و حداکثر ۱۰۰ مرحله تغییر قیمت تعریف کنید.', 'adjustment'); return;
+        }
+        $validatedSteps = [];
+        foreach ($adjustmentSteps as $step) {
+            if (!is_array($step)) {
+                $fail('ساختار یکی از مراحل تغییر قیمت نامعتبر است.', 'adjustment'); return;
+            }
+            $type = (string) ($step['type'] ?? '');
+            $percentText = str_replace(',', '.', trim((string) ($step['percent'] ?? '')));
+            if (!in_array($type, ['increase', 'decrease'], true)
+                || $percentText === '' || !is_numeric($percentText)
+                || !is_finite((float) $percentText) || (float) $percentText < 0
+                || ($type === 'decrease' && (float) $percentText > 100)) {
+                $fail('نوع یا درصد یکی از مراحل تغییر قیمت نامعتبر است؛ درصد کاهش باید حداکثر ۱۰۰ باشد.', 'adjustment'); return;
+            }
+            $validatedSteps[] = ['type' => $type, 'percent' => (float) $percentText];
         }
         if ($listCode === '' || $listName === '' || !$agreementIds || !is_array($items)) {
             $fail('لیست، حداقل یک توافق پرداخت و اقلام معتبر الزامی است.', 'selection'); return;
@@ -726,23 +739,27 @@ final class PriceController
             $unitId = $service->unitIdByCode($code);
             if ($unitId === null) { $fail('واحد کالا در راهکاران پیدا نشد: ' . $code, 'items'); return; }
             $price = round((float) $priceText, 2);
-            $discount = (float) ($item['discount_percent'] ?? 0);
-            $agreementPercent = (float) ($item['agreement_percent'] ?? 0);
-            $operation = (string) ($item['operation'] ?? '1');
-            if ($discount < 0 || $discount > 100 || $agreementPercent < 0 || !in_array($operation, ['0','1'], true)) {
-                $fail('درصد تخفیف یا عملیات نامعتبر است.', 'items'); return;
+            // The gross price remains the original base price; all adjustments
+            // are compounded in order without intermediate rounding.
+            $gross = $price;
+            $netValue = $price;
+            foreach ($validatedSteps as $step) {
+                $factor = $step['percent'] / 100;
+                $netValue = $step['type'] === 'decrease'
+                    ? $netValue * (1 - $factor)
+                    : $netValue * (1 + $factor);
+                if (!is_finite($netValue)) {
+                    $fail('نتیجه محاسبه مراحل تغییر قیمت معتبر نیست.', 'items'); return;
+                }
             }
-            $stageOneFactor = $firstValue / 100;
-            $stageOnePrice = $firstAdjustment === 'decrease'
-                ? $price * (1 - $stageOneFactor)
-                : $price * (1 + $stageOneFactor);
-            // Gross price reflects only the first adjustment stage.
-            $gross = round($stageOnePrice, 2);
-            // Row discount and operation control the second stage and final amount.
-            $stageTwoPrice = $operation === '1'
-                ? $gross * (1 + $discount / 100)
-                : $gross * (1 - $discount / 100);
-            $net = round($operation === '1' ? $stageTwoPrice + $stageTwoPrice * $agreementPercent / 100 : $stageTwoPrice - $stageTwoPrice * $agreementPercent / 100, 2);
+            if ($netValue <= 0) {
+                $fail('مبلغ نهایی کالا باید بزرگ‌تر از صفر باشد.', 'items'); return;
+            }
+            // ProductPriceMonitor.netamount supports six decimal places; round only once.
+            $net = round($netValue, 6);
+            $discount = 0.0;
+            $agreementPercent = 0.0;
+            $operation = '1';
             foreach ($agreementIds as $agreementId) {
                 $insert->execute(['code'=>$code,'date'=>$date,'source'=>$listName,'price'=>$price,'unit'=>$unitId,'agreement'=>$agreementId,'discount'=>$discount,'gross'=>$gross,'operation'=>(int)$operation,'net'=>$net,'agreement_percent'=>$agreementPercent,'userid'=>Auth::userId(),'based_on_monitor_id'=>$baseMonitorId > 0 ? $baseMonitorId : null]);
             }
