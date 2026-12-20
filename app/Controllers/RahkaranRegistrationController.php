@@ -8,6 +8,7 @@ use App\Core\Database;
 use App\Core\View;
 use App\Core\Security;
 use App\Services\PermissionService;
+use App\Services\RahkaranPriceService;
 use App\Services\RahkaranRegistrationService;
 use App\Support\Jalali;
 use DateTimeImmutable;
@@ -484,7 +485,8 @@ final class RahkaranRegistrationController
             ))));
 
             $products = $rahkaran->productDetailsByCodes($codes);
-            $agreementTitles = $rahkaran->paymentAgreementTitlesByIds($agreementIds);
+            // Match the exact agreement-title lookup used by the price-approval page.
+            $agreementTitles = RahkaranPriceService::instance()->paymentAgreementTitlesByIds($agreementIds);
 
             $pairs = [];
             foreach ($rows as $row) {
