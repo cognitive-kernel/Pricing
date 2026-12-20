@@ -347,7 +347,9 @@ final class RahkaranRegistrationController
                     $group['agreements'],
                     $itemIdentity,
                 ])), 0, 10));
-                $headerTitle = trim($group['source']) . ' ' . $jalaliDate . ' ' . $hour . substr($time, 2)
+                $agreementCount = count($group['agreements']);
+                $headerTitle = trim($group['source']) . ' | تعداد توافق: ' . $agreementCount
+                    . ' | ' . $jalaliDate . ' ' . $hour . substr($time, 2)
                     . ' G' . $groupFingerprint;
 
                 $result = $rahkaran->registerDraftGroup(
