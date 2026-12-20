@@ -4,6 +4,7 @@ require dirname(__DIR__).'/app/bootstrap.php';
 use App\Core\Database;
 $pdo=Database::connection();
 $statements=[
+"IF OBJECT_ID('dbo.PaymentAgreementPriorities','U') IS NULL CREATE TABLE dbo.PaymentAgreementPriorities(ID INT IDENTITY(1,1) NOT NULL PRIMARY KEY,PaymentAgreementName NVARCHAR(255) NOT NULL,Priority INT NOT NULL CONSTRAINT UQ_PaymentAgreementPriorities_Priority UNIQUE)",
 "IF OBJECT_ID('dbo.rahkaran_registration_rejections','U') IS NULL CREATE TABLE dbo.rahkaran_registration_rejections(price_monitor_id BIGINT NOT NULL PRIMARY KEY,rejected_by BIGINT NULL,rejected_at DATETIME2 NOT NULL CONSTRAINT DF_rahkaran_registration_rejections_at DEFAULT SYSDATETIME(),CONSTRAINT FK_rahkaran_registration_rejections_user FOREIGN KEY(rejected_by) REFERENCES dbo.users(id))",
 "IF OBJECT_ID('dbo.rahkaran_registration_completed','U') IS NULL CREATE TABLE dbo.rahkaran_registration_completed(price_monitor_id BIGINT NOT NULL PRIMARY KEY,registered_by BIGINT NULL,registered_at DATETIME2 NOT NULL CONSTRAINT DF_rahkaran_registration_completed_at DEFAULT SYSDATETIME(),rahkaran_price_list_id BIGINT NULL,rahkaran_price_list_number NVARCHAR(50) NULL,CONSTRAINT FK_rahkaran_registration_completed_user FOREIGN KEY(registered_by) REFERENCES dbo.users(id))",
 
