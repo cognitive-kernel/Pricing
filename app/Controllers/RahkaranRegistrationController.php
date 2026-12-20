@@ -348,8 +348,15 @@ final class RahkaranRegistrationController
                     $group['agreements'],
                     $itemIdentity,
                 ])), 0, 10));
-                $agreementCount = count($group['agreements']);
-                $headerTitle = trim($group['source']) . ' | تعداد توافق: ' . $agreementCount
+                $agreementTitles = RahkaranPriceService::instance()->paymentAgreementTitlesByIds($group['agreements']);
+                $agreementNames = [];
+                foreach ($group['agreements'] as $agreementId) {
+                    $agreementName = trim((string) ($agreementTitles[(int) $agreementId] ?? ''));
+                    $agreementNames[] = $agreementName !== ''
+                        ? $agreementName
+                        : 'توافق پرداخت ' . (int) $agreementId;
+                }
+                $headerTitle = trim($group['source']) . ' | ' . implode('، ', $agreementNames)
                     . ' | ' . $jalaliDate . ' ' . $hour . substr($time, 2)
                     . ' G' . $groupFingerprint;
 
