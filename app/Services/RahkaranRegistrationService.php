@@ -402,7 +402,7 @@ final class RahkaranRegistrationService
         $sql = preg_replace('/@EnforceSingleAgreement bit = 1/', '@EnforceSingleAgreement bit = 0', $sql, 1, $singleCount);
         $sql = preg_replace(
             "/@StartDate datetime = '2026-11-25T09:00:00'/",
-            "@StartDate datetime = '" . $date . "'",
+            "@StartDate datetime = CONVERT(datetime, '" . $date . "', 120)",
             $sql,
             1,
             $dateCount
