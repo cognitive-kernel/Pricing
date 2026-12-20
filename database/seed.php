@@ -16,6 +16,7 @@ try {
         ],
         'اطلاعات پایه'=>[
             'admin.units.view'=>'مشاهده واحدها','admin.units.create'=>'ثبت واحد','admin.units.edit'=>'ویرایش واحد','admin.units.delete'=>'غیرفعال‌سازی واحد',
+            'payment.agreement.priorities.manage'=>'مدیریت اولویت توافق‌های پرداخت',
             'categories.view'=>'مشاهده دسته محصولات','categories.manage'=>'مدیریت دسته محصولات','suppliers.reports'=>'گزارش عملکرد تأمین‌کنندگان','suppliers.view'=>'مشاهده تأمین‌کنندگان','suppliers.create'=>'ثبت تأمین‌کننده','suppliers.edit'=>'ویرایش تأمین‌کننده','suppliers.delete'=>'غیرفعال‌سازی تأمین‌کننده'
         ],
         'گزارش‌ها'=>[
