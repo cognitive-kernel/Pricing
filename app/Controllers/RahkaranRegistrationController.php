@@ -537,8 +537,10 @@ final class RahkaranRegistrationController
                     : strtolower($source);
                 $netAmount = (string) ($row['netamount'] ?? '0');
                 $netNumeric = (float) $netAmount;
-                $priceGroupKey = number_format($netNumeric, 6, '.', '');
-                $groupKey = hash('sha256', serialize([$sourceKey, $code, $date, $priceGroupKey]));
+                // Keep all payment agreements for the same product/source/timestamp
+                // in one preview row, even when their final amounts differ.
+                // Each agreement retains its own net amount in the separate columns.
+                $groupKey = hash('sha256', serialize([$sourceKey, $code, $date]));
 
                 if (!isset($items[$groupKey])) {
                     $items[$groupKey] = [
