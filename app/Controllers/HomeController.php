@@ -55,14 +55,6 @@ final class HomeController
                 'symbol' => 'شرکتی',
                 'tone' => 'info',
             ],
-            [
-                'permission' => 'payment.agreement.priorities.manage',
-                'title' => 'اولویت توافق‌های پرداخت',
-                'description' => 'ثبت و ویرایش توافق‌های پرداخت و تعیین ترتیب اولویت آن‌ها',
-                'url' => '/pricing/public/admin/payment-agreement-priorities',
-                'symbol' => 'اولویت',
-                'tone' => 'info',
-            ],
         ];
 
         $tiles = array_values(array_filter(
