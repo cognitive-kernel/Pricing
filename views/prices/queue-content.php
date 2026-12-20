@@ -124,7 +124,7 @@
                 <thead>
                     <tr>
                         <th><input type="checkbox" id="queue-select-all" aria-label="انتخاب همه کالاها" title="انتخاب همه کالاها"></th>
-                        <th><input type="checkbox" id="queue-select-all" aria-label="انتخاب همه کالاها" title="انتخاب همه کالاها"></th><th>کد کالا</th><th>نام کالا</th><th>علامت کالا</th><th>کارشناس</th><th>تاریخ رصد</th><th>منبع</th><th>قیمت</th><th>منبع قیمت</th><th>مبلغ نهایی</th><th>واحد</th><th>توافق پرداخت</th><th>تاریخ ایجاد</th>
+                        <th>کد کالا</th><th>نام کالا</th><th>علامت کالا</th><th>کارشناس</th><th>تاریخ رصد</th><th>منبع</th><th>قیمت</th><th>منبع قیمت</th><th>مبلغ نهایی</th><th>واحد</th><th>توافق پرداخت</th><th>تاریخ ایجاد</th>
                     </tr>
                 </thead>
                 <tbody>
