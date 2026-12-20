@@ -98,8 +98,8 @@ $(function(){
         .replace(/[۰-۹]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(d)))
         .replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))
         .replace(/[يى]/g,'ی').replace(/[ك]/g,'ک')
-        .replace(/[\\u200c\\u200f\\u200e]/g,'')
-        .replace(/\\s+/g,' ').trim();
+        .replace(/[\u200c\u200f\u200e]/g,'')
+        .replace(/\s+/g,' ').trim();
     }
     function filterQueueProducts(){
       const query=normalizeProductSearch(searchInput?.value||'');
