@@ -118,7 +118,13 @@
     </div>
 
     <div class="card">
-        <div class="card-header">اقلام لیست انتخاب‌شده</div>
+        <div class="card-header d-flex flex-wrap justify-content-between align-items-center gap-2">
+            <span>اقلام لیست انتخاب‌شده</span>
+            <div class="d-flex flex-wrap align-items-center gap-2">
+                <input type="search" id="queue-items-search" class="form-control form-control-sm" style="min-width:260px;max-width:360px" placeholder="جستجو بر اساس کد یا نام کالا..." autocomplete="off" aria-label="جستجوی کالا بر اساس کد یا نام">
+                <small id="queue-items-search-count" class="text-muted" aria-live="polite"></small>
+            </div>
+        </div>
         <div class="table-responsive">
             <table class="table table-striped table-hover align-middle mb-0" id="queue-items-table">
                 <thead>
