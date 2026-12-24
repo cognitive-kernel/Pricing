@@ -156,6 +156,66 @@ final class RahkaranPriceService
         return $rows;
     }
 
+    /**
+     * Return the latest cash-announcement Fee for each product.
+     * The cash agreement is resolved by its documented title, not a fixed ID.
+     *
+     * @param array<int, string> $codes
+     * @return array<string, string>
+     */
+    public function latestCashPricesByCodes(array $codes): array
+    {
+        $wanted = array_values(array_unique(array_filter(array_map(
+            static fn($code): string => trim((string) $code),
+            $codes
+        ), static fn(string $code): bool => $code !== '')));
+
+        if (!$wanted) {
+            return [];
+        }
+
+        $prices = [];
+        foreach (array_chunk($wanted, 1000) as $codeBatch) {
+            $in = implode(',', array_fill(0, count($codeBatch), '?'));
+            $sql = '
+                ;WITH RankedCashPrices AS
+                (
+                    SELECT
+                        p.Number AS ProductCode,
+                        pli.Fee AS CashPrice,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY p.ProductID
+                            ORDER BY pl.StartDate DESC, pl.CreationDate DESC, pl.PriceListID DESC
+                        ) AS PriceRank
+                    FROM SLS3.PriceListItem AS pli
+                    INNER JOIN SLS3.PriceList AS pl
+                        ON pl.PriceListID = pli.PriceListRef
+                    INNER JOIN SLS3.Product AS p
+                        ON p.ProductID = pli.ProductRef
+                    INNER JOIN SLS3.PriceListResultRow AS rr
+                        ON rr.PriceListRef = pl.PriceListID
+                    INNER JOIN [Rahkaran_sg31old].[SLS3].[PaymentAgreement] AS pa
+                        ON pa.PaymentAgreementID = rr.PaymentAgreementRef
+                    WHERE LTRIM(RTRIM(pa.Title)) = N'نقد کارتکش'
+                      AND p.Number IN (' . $in . ')
+                )
+                SELECT ProductCode, CashPrice
+                FROM RankedCashPrices
+                WHERE PriceRank = 1';
+
+            $statement = $this->pdo->prepare($sql);
+            $statement->execute($codeBatch);
+            foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $code = trim((string) ($row['ProductCode'] ?? ''));
+                if ($code !== '') {
+                    $prices[$code] = (string) ($row['CashPrice'] ?? '');
+                }
+            }
+        }
+
+        return $prices;
+    }
+
     public function unitIdByCode(string|int $code): ?int
     {
         $code = trim((string) $code);

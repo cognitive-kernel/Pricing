@@ -92,21 +92,23 @@ final class RahkaranRegistrationService
             return [];
         }
 
-        $in = implode(',', array_fill(0, count($wanted), '?'));
-        $sql = 'SELECT p.ProductID, p.Number AS Code, p.Name,
-                       p.UnitRef AS ProductUnitRef, u.Name AS UnitName
-                FROM SLS3.Product AS p
-                LEFT JOIN GNR3.Unit AS u ON u.UnitID = p.UnitRef
-                WHERE p.Number IN (' . $in . ')';
-
-        $statement = $this->pdo->prepare($sql);
-        $statement->execute($wanted);
-
         $result = [];
-        foreach ($statement->fetchAll() as $row) {
-            $code = trim((string) ($row['Code'] ?? ''));
-            if ($code !== '') {
-                $result[$code] = $row;
+        foreach (array_chunk($wanted, 1000) as $codeBatch) {
+            $in = implode(',', array_fill(0, count($codeBatch), '?'));
+            $sql = 'SELECT p.ProductID, p.Number AS Code, p.Name,
+                           p.UnitRef AS ProductUnitRef, u.Name AS UnitName
+                    FROM SLS3.Product AS p
+                    LEFT JOIN GNR3.Unit AS u ON u.UnitID = p.UnitRef
+                    WHERE p.Number IN (' . $in . ')';
+
+            $statement = $this->pdo->prepare($sql);
+            $statement->execute($codeBatch);
+
+            foreach ($statement->fetchAll() as $row) {
+                $code = trim((string) ($row['Code'] ?? ''));
+                if ($code !== '') {
+                    $result[$code] = $row;
+                }
             }
         }
 
@@ -124,17 +126,19 @@ final class RahkaranRegistrationService
             return [];
         }
 
-        $in = implode(',', array_fill(0, count($wanted), '?'));
-        $statement = $this->pdo->prepare(
-            'SELECT PaymentAgreementID, Title
-             FROM SLS3.PaymentAgreement
-             WHERE PaymentAgreementID IN (' . $in . ')'
-        );
-        $statement->execute($wanted);
-
         $result = [];
-        foreach ($statement->fetchAll() as $row) {
-            $result[(int) $row['PaymentAgreementID']] = (string) $row['Title'];
+        foreach (array_chunk($wanted, 1000) as $idBatch) {
+            $in = implode(',', array_fill(0, count($idBatch), '?'));
+            $statement = $this->pdo->prepare(
+                'SELECT PaymentAgreementID, Title
+                 FROM SLS3.PaymentAgreement
+                 WHERE PaymentAgreementID IN (' . $in . ')'
+            );
+            $statement->execute($idBatch);
+
+            foreach ($statement->fetchAll() as $row) {
+                $result[(int) $row['PaymentAgreementID']] = (string) $row['Title'];
+            }
         }
 
         return $result;
@@ -247,8 +251,7 @@ final class RahkaranRegistrationService
      */
     public function registeredProductAgreementKeys(array $pairs): array
     {
-        $conditions = [];
-        $params = [];
+        $validPairs = [];
         foreach ($pairs as $pair) {
             $code = trim((string) ($pair['code'] ?? ''));
             $date = self::dateTimeString($pair['date'] ?? '');
@@ -262,35 +265,49 @@ final class RahkaranRegistrationService
                 continue;
             }
 
-            $conditions[] = '(p.Number = ? AND pl.CreationDate >= ? AND pl.CreationDate < ? AND rr.PaymentAgreementRef = ?)';
-            $params[] = $code;
-            $params[] = $start->format('Y-m-d H:i:s');
-            $params[] = $start->modify('+1 second')->format('Y-m-d H:i:s');
-            $params[] = $agreementId;
+            $validPairs[] = [
+                'code' => $code,
+                'start' => $start->format('Y-m-d H:i:s'),
+                'end' => $start->modify('+1 second')->format('Y-m-d H:i:s'),
+                'agreement_id' => $agreementId,
+            ];
         }
 
-        if (!$conditions) {
+        if (!$validPairs) {
             return [];
         }
 
-        $sql = 'SELECT DISTINCT p.Number AS ProductCode,
-                       CONVERT(varchar(19), pl.CreationDate, 120) AS CreationSecond,
-                       rr.PaymentAgreementRef
-                FROM SLS3.PriceList AS pl
-                INNER JOIN SLS3.PriceListItem AS pli ON pli.PriceListRef = pl.PriceListID
-                INNER JOIN SLS3.Product AS p ON p.ProductID = pli.ProductRef
-                INNER JOIN SLS3.PriceListResultRow AS rr ON rr.PriceListRef = pl.PriceListID
-                WHERE ' . implode(' OR ', $conditions);
-
-        $statement = $this->pdo->prepare($sql);
-        $statement->execute($params);
-
         $registered = [];
-        foreach ($statement->fetchAll() as $row) {
-            $key = trim((string) $row['ProductCode']) . '|'
-                . trim((string) $row['CreationSecond']) . '|'
-                . (int) $row['PaymentAgreementRef'];
-            $registered[$key] = true;
+        // Four SQL parameters are used per pair; 500 pairs stay below SQL Server's 2100 limit.
+        foreach (array_chunk($validPairs, 500) as $pairBatch) {
+            $conditions = [];
+            $params = [];
+            foreach ($pairBatch as $pair) {
+                $conditions[] = '(p.Number = ? AND pl.CreationDate >= ? AND pl.CreationDate < ? AND rr.PaymentAgreementRef = ?)';
+                $params[] = $pair['code'];
+                $params[] = $pair['start'];
+                $params[] = $pair['end'];
+                $params[] = $pair['agreement_id'];
+            }
+
+            $sql = 'SELECT DISTINCT p.Number AS ProductCode,
+                           CONVERT(varchar(19), pl.CreationDate, 120) AS CreationSecond,
+                           rr.PaymentAgreementRef
+                    FROM SLS3.PriceList AS pl
+                    INNER JOIN SLS3.PriceListItem AS pli ON pli.PriceListRef = pl.PriceListID
+                    INNER JOIN SLS3.Product AS p ON p.ProductID = pli.ProductRef
+                    INNER JOIN SLS3.PriceListResultRow AS rr ON rr.PriceListRef = pl.PriceListID
+                    WHERE ' . implode(' OR ', $conditions);
+
+            $statement = $this->pdo->prepare($sql);
+            $statement->execute($params);
+
+            foreach ($statement->fetchAll() as $row) {
+                $key = trim((string) $row['ProductCode']) . '|'
+                    . trim((string) $row['CreationSecond']) . '|'
+                    . (int) $row['PaymentAgreementRef'];
+                $registered[$key] = true;
+            }
         }
 
         return $registered;

@@ -48,11 +48,11 @@
                 <table class="table table-striped table-hover align-middle mb-0" id="company-items-table">
                     <thead><tr>
                         <th><input type="checkbox" id="company-select-all" aria-label="انتخاب همه کالاها" title="انتخاب همه کالاها"></th>
-                        <th>کد</th><th>نام</th><th>علامت کالا</th><th>کارشناس</th><th>تاریخ رصد</th><th>منبع</th><th>واحد</th><th>مبلغ نهایی</th>
+                        <th>کد</th><th>نام</th><th>علامت کالا</th><th>کارشناس</th><th>تاریخ رصد</th><th>منبع</th><th>واحد</th><th>آخرین قیمت نقدی راهکاران</th><th>مبلغ نهایی</th>
                     </tr></thead>
                     <tbody>
                     <?php if (!$members): ?>
-                        <tr><td colspan="9" class="text-center">موردی برای نمایش وجود ندارد.</td></tr>
+                        <tr><td colspan="10" class="text-center">موردی برای نمایش وجود ندارد.</td></tr>
                     <?php else: foreach ($members as $member): ?>
                         <tr class="company-item-row" data-product-code="<?= Security::e((string) ($member['code'] ?? '')) ?>">
                             <td><input type="checkbox" class="company-item-select" value="1" aria-label="انتخاب کالا <?= Security::e((string) ($member['code'] ?? '')) ?>"></td>
@@ -63,6 +63,7 @@
                             <td><input class="form-control form-control-sm" value="<?= Security::e($todayJalali) ?>" readonly aria-label="تاریخ رصد"></td>
                             <td class="company-source"><?= Security::e($selectedCompanyName ?? '') ?></td>
                             <td><?= Security::e((string) ($member['unit_name'] ?? '')) ?: '—' ?></td>
+                            <td class="text-nowrap"><?= isset($member['latest_cash_price']) && $member['latest_cash_price'] !== null && $member['latest_cash_price'] !== '' ? Security::e(number_format((float) $member['latest_cash_price'], 2, '.', ',')) : '—' ?></td>
                             <td><input type="text" inputmode="decimal" class="form-control form-control-sm company-final-price price-format" placeholder="مبلغ نهایی" aria-label="مبلغ نهایی"></td>
                         </tr>
                     <?php endforeach; endif; ?>
