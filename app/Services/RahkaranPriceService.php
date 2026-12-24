@@ -196,7 +196,7 @@ final class RahkaranPriceService
                         ON rr.PriceListRef = pl.PriceListID
                     INNER JOIN [Rahkaran_sg31old].[SLS3].[PaymentAgreement] AS pa
                         ON pa.PaymentAgreementID = rr.PaymentAgreementRef
-                    WHERE LTRIM(RTRIM(pa.Title)) = N'نقد کارتکش'
+                    WHERE LTRIM(RTRIM(pa.Title)) = N\'نقد کارتکش\'
                       AND p.Number IN (' . $in . ')
                 )
                 SELECT ProductCode, CashPrice
