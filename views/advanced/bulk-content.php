@@ -63,7 +63,8 @@
                             <td><input class="form-control form-control-sm" value="<?= Security::e($todayJalali) ?>" readonly aria-label="تاریخ رصد"></td>
                             <td class="company-source"><?= Security::e($selectedCompanyName ?? '') ?></td>
                             <td><?= Security::e((string) ($member['unit_name'] ?? '')) ?: '—' ?></td>
-                            <td class="text-nowrap"><?= isset($member['latest_cash_price']) && $member['latest_cash_price'] !== null && $member['latest_cash_price'] !== '' ? Security::e(rtrim(rtrim(number_format((float) $member['latest_cash_price'], 2, '.', ','), '0'), '.')) : '—' ?></td>
+                            <?php $cashPrice = $member['latest_cash_price'] ?? null; $cashPriceNumber = is_numeric($cashPrice) ? (float) $cashPrice : null; ?>
+                            <td class="text-nowrap"><?= $cashPriceNumber === null ? '—' : Security::e($cashPriceNumber == (int) $cashPriceNumber ? number_format($cashPriceNumber, 0, '.', ',') : rtrim(rtrim(number_format($cashPriceNumber, 2, '.', ','), '0'), '.')) ?></td>
                             <td><input type="text" inputmode="decimal" class="form-control form-control-sm company-final-price price-format" placeholder="مبلغ نهایی" aria-label="مبلغ نهایی"></td>
                         </tr>
                     <?php endforeach; endif; ?>
