@@ -135,19 +135,21 @@ final class RahkaranPriceService
         $orderBy = 'ORDER BY s.PartID DESC;';
         $position = strripos($sql, $orderBy);
         if ($position === false) {
-            throw new \RuntimeException('Unable to apply product filter to Rahkaran price query.');
+            throw new \\RuntimeException('Unable to apply product filter to Rahkaran price query.');
         }
 
-        $filter = 'WHERE s.Code IN (' . implode(',', array_fill(0, count($wanted), '?')) . ')' . PHP_EOL;
-        $sql = substr_replace($sql, $filter, $position, 0);
-        $statement = $this->pdo->prepare($sql);
-        $statement->execute($wanted);
-
         $rows = [];
-        foreach ($statement->fetchAll() as $row) {
-            $code = trim((string) ($row['Code'] ?? ''));
-            if ($code !== '') {
-                $rows[$code] = $row;
+        foreach (array_chunk($wanted, 1000) as $codeBatch) {
+            $filter = 'WHERE s.Code IN (' . implode(',', array_fill(0, count($codeBatch), '?')) . ')' . PHP_EOL;
+            $batchSql = substr_replace($sql, $filter, $position, 0);
+            $statement = $this->pdo->prepare($batchSql);
+            $statement->execute($codeBatch);
+
+            foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $code = trim((string) ($row['Code'] ?? ''));
+                if ($code !== '') {
+                    $rows[$code] = $row;
+                }
             }
         }
 
@@ -289,8 +291,7 @@ final class RahkaranPriceService
             return [];
         }
 
-        $in = implode(',', array_fill(0, count($wanted), '?'));
-        $sql = '
+        $sqlTemplate = '
             ;WITH PurchaseGroupPath AS
             (
                 SELECT
@@ -310,7 +311,7 @@ final class RahkaranPriceService
                   AND pg.MemberID IN (
                       SELECT PurchaseItemID
                       FROM PRC3.PurchaseItem
-                      WHERE Code IN (' . $in . ')
+                      WHERE Code IN (%s)
                   )
 
                 UNION ALL
@@ -339,15 +340,19 @@ final class RahkaranPriceService
             WHERE path.CurrentGroupID IN (953, 954, 955, 1761)
             OPTION (MAXRECURSION 32767)';
 
-        $statement = $this->pdo->prepare($sql);
-        $statement->execute($wanted);
-
         $experts = [];
-        foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
-            $code = trim((string) ($row['code'] ?? ''));
-            $name = trim((string) ($row['expert_name'] ?? ''));
-            if ($code !== '' && $name !== '' && !in_array($name, $experts[$code] ?? [], true)) {
-                $experts[$code][] = $name;
+        foreach (array_chunk($wanted, 1000) as $codeBatch) {
+            $in = implode(',', array_fill(0, count($codeBatch), '?'));
+            $sql = sprintf($sqlTemplate, $in);
+            $statement = $this->pdo->prepare($sql);
+            $statement->execute($codeBatch);
+
+            foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $code = trim((string) ($row['code'] ?? ''));
+                $name = trim((string) ($row['expert_name'] ?? ''));
+                if ($code !== '' && $name !== '' && !in_array($name, $experts[$code] ?? [], true)) {
+                    $experts[$code][] = $name;
+                }
             }
         }
 
