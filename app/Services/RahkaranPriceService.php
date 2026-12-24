@@ -302,17 +302,19 @@ final class RahkaranPriceService
             return [];
         }
 
-        $in = implode(',', array_fill(0, count($wanted), '?'));
-        $s = $this->pdo->prepare(
-            'SELECT [PaymentAgreementID], [Title]
-             FROM [Rahkaran_sg31old].[SLS3].[PaymentAgreement]
-             WHERE [PaymentAgreementID] IN (' . $in . ')'
-        );
-        $s->execute($wanted);
-
         $result = [];
-        foreach ($s->fetchAll() as $row) {
-            $result[(int) $row['PaymentAgreementID']] = (string) $row['Title'];
+        foreach (array_chunk($wanted, 1000) as $idBatch) {
+            $in = implode(',', array_fill(0, count($idBatch), '?'));
+            $s = $this->pdo->prepare(
+                'SELECT [PaymentAgreementID], [Title]
+                 FROM [Rahkaran_sg31old].[SLS3].[PaymentAgreement]
+                 WHERE [PaymentAgreementID] IN (' . $in . ')'
+            );
+            $s->execute($idBatch);
+
+            foreach ($s->fetchAll() as $row) {
+                $result[(int) $row['PaymentAgreementID']] = (string) $row['Title'];
+            }
         }
 
         return $result;
