@@ -135,7 +135,7 @@ final class RahkaranPriceService
         $orderBy = 'ORDER BY s.PartID DESC;';
         $position = strripos($sql, $orderBy);
         if ($position === false) {
-            throw new \\RuntimeException('Unable to apply product filter to Rahkaran price query.');
+            throw new \RuntimeException('Unable to apply product filter to Rahkaran price query.');
         }
 
         $rows = [];
