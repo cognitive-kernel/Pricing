@@ -110,6 +110,51 @@ final class RahkaranPriceService
         return $rows;
     }
 
+    /**
+     * Fetch product marks from the product master without applying inventory filters.
+     * This includes products with zero stock or no inventory transactions.
+     *
+     * @param array<int, string> $codes
+     * @return array<string, string>
+     */
+    public function productMarksByCodes(array $codes): array
+    {
+        $wanted = array_values(array_unique(array_filter(array_map(
+            static fn($code): string => trim((string) $code),
+            $codes
+        ), static fn(string $code): bool => $code !== '')));
+
+        if (!$wanted) {
+            return [];
+        }
+
+        $marks = [];
+        foreach (array_chunk($wanted, 1000) as $codeBatch) {
+            $in = implode(',', array_fill(0, count($codeBatch), '?'));
+            $sql = '
+                SELECT
+                    part.Code AS Code,
+                    MAX(product.secondcode) AS secondcode
+                FROM LGS3.Part AS part
+                LEFT JOIN SLS3.Product AS product
+                    ON product.PartRef = part.PartID
+                WHERE part.Code IN (' . $in . ')
+                GROUP BY part.Code';
+
+            $statement = $this->pdo->prepare($sql);
+            $statement->execute($codeBatch);
+
+            foreach ($statement->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $code = trim((string) ($row['Code'] ?? ''));
+                if ($code !== '') {
+                    $marks[$code] = (string) ($row['secondcode'] ?? '');
+                }
+            }
+        }
+
+        return $marks;
+    }
+
     public function rowsByCodes(array $codes): array
     {
         $wanted = array_values(array_unique(array_filter(array_map(
