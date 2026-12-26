@@ -135,9 +135,9 @@ final class RahkaranPriceService
                 SELECT
                     part.Code AS Code,
                     CASE
-                        WHEN COUNT(product.ProductID) = COUNT(NULLIF(LTRIM(RTRIM(product.secondcode)), ''))
-                         AND COUNT(DISTINCT NULLIF(LTRIM(RTRIM(product.secondcode)), '')) = 1
-                        THEN MAX(NULLIF(LTRIM(RTRIM(product.secondcode)), ''))
+                        WHEN COUNT(product.ProductID) = COUNT(CASE WHEN LEN(LTRIM(RTRIM(product.secondcode))) > 0 THEN 1 END)
+                         AND COUNT(DISTINCT CASE WHEN LEN(LTRIM(RTRIM(product.secondcode))) > 0 THEN LTRIM(RTRIM(product.secondcode)) END) = 1
+                        THEN MAX(CASE WHEN LEN(LTRIM(RTRIM(product.secondcode))) > 0 THEN LTRIM(RTRIM(product.secondcode)) END)
                         ELSE NULL
                     END AS secondcode
                 FROM LGS3.Part AS part
