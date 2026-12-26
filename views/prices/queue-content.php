@@ -130,12 +130,12 @@
                 <thead>
                     <tr>
                         <th><input type="checkbox" id="queue-select-all" aria-label="انتخاب همه کالاها" title="انتخاب همه کالاها"></th>
-                        <th>کد کالا</th><th>نام کالا</th><th>علامت کالا</th><th>کارشناس</th><th>تاریخ رصد</th><th>منبع</th><th>قیمت</th><th>منبع قیمت</th><th>آخرین قیمت نقدی راهکاران</th><th>مبلغ نهایی</th><th>واحد</th><th>توافق پرداخت</th><th>تاریخ ایجاد</th>
+                        <th>کد کالا</th><th>نام کالا</th><th>علامت کالا</th><th>کارشناس</th><th>تاریخ رصد</th><th>منبع</th><th>قیمت</th><th>آخرین قیمت نقدی راهکاران</th><th>مبلغ نهایی</th><th>واحد</th><th>توافق پرداخت</th><th>تاریخ ایجاد</th>
                     </tr>
                 </thead>
                 <tbody>
                 <?php if (!$members): ?>
-                    <tr><td colspan="14" class="text-center">موردی برای نمایش وجود ندارد.</td></tr>
+                    <tr><td colspan="13" class="text-center">موردی برای نمایش وجود ندارد.</td></tr>
                 <?php else: foreach ($members as $member): ?>
                     <tr class="queue-price-row" data-base-price="<?= ($member['latest_price'] ?? null) !== null ? Security::e((string) $member['latest_price']) : '' ?>" data-product-code="<?= Security::e((string) ($member['code'] ?? '')) ?>">
                         <td>
@@ -149,8 +149,7 @@
                         <td><input class="form-control jalali-date" data-jalali-picker="true" autocomplete="off" inputmode="numeric" name="items[<?= Security::e((string) ($member['code'] ?? '')) ?>][inquiry_date]" value="<?= Security::e($todayJalali) ?>" required></td>
                         <td><?= Security::e((string) ($selectedListName ?? '')) ?></td>
                         <td><input class="form-control queue-saved-price price-format" name="items[<?= Security::e((string) ($member['code'] ?? '')) ?>][price]" value="" inputmode="decimal"></td>
-                        <td><?= Security::e((string) ($member['latest_price_source'] ?? '')) ?: '—' ?></td>
-                        <?php $cashPrice = $member['latest_cash_price'] ?? null; $cashPriceNumber = is_numeric($cashPrice) ? (float) $cashPrice : null; ?>
+                                                <?php $cashPrice = $member['latest_cash_price'] ?? null; $cashPriceNumber = is_numeric($cashPrice) ? (float) $cashPrice : null; ?>
                         <td class="text-nowrap"><?= $cashPriceNumber === null ? '—' : Security::e($cashPriceNumber == (int) $cashPriceNumber ? number_format($cashPriceNumber, 0, '.', ',') : rtrim(rtrim(number_format($cashPriceNumber, 2, '.', ','), '0'), '.')) ?></td>
                         <td class="queue-final-price fw-bold">—</td>
                         <td><?= Security::e((string) ($member['unit_name'] ?? '')) ?: (int) ($member['unit_id'] ?? 0) ?></td>
