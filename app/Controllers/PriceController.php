@@ -306,6 +306,7 @@ final class PriceController
 
                 if ($codes) {
                     $rahkaranByCode = $service->rowsByCodes($codes);
+                    $cashPricesByCode = $service->latestCashPricesByCodes($codes);
                     $expertsByCode = $service->expertsByCodes($codes);
 
                     $in = implode(',', array_fill(0, count($codes), '?'));
@@ -347,6 +348,7 @@ final class PriceController
                         $rahkaranRow = $rahkaranByCode[$code] ?? [];
                         $member['secondcode'] = (string) ($rahkaranRow['secondcode'] ?? '');
                         $member['expert'] = (string) ($expertsByCode[$code] ?? '');
+                        $member['latest_cash_price'] = $cashPricesByCode[$code] ?? null;
 
                         if ($sourcePaymentAgreementIds) {
                             $marketRow = $marketByCode[$code];
