@@ -306,6 +306,7 @@ final class PriceController
 
                 if ($codes) {
                     $rahkaranByCode = $service->rowsByCodes($codes);
+                    $marksByCode = $service->productMarksByCodes($codes);
                     $cashPricesByCode = $service->latestCashPricesByCodes($codes);
                     $expertsByCode = $service->expertsByCodes($codes);
 
@@ -346,7 +347,7 @@ final class PriceController
                     foreach ($members as &$member) {
                         $code = trim((string) ($member['code'] ?? ''));
                         $rahkaranRow = $rahkaranByCode[$code] ?? [];
-                        $member['secondcode'] = (string) ($rahkaranRow['secondcode'] ?? '');
+                        $member['secondcode'] = (string) ($marksByCode[$code] ?? '');
                         $member['expert'] = (string) ($expertsByCode[$code] ?? '');
                         $member['latest_cash_price'] = $cashPricesByCode[$code] ?? null;
 
