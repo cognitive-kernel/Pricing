@@ -134,7 +134,12 @@ final class RahkaranPriceService
             $sql = '
                 SELECT
                     part.Code AS Code,
-                    MAX(product.secondcode) AS secondcode
+                    CASE
+                        WHEN COUNT(product.ProductID) = COUNT(NULLIF(LTRIM(RTRIM(product.secondcode)), ''))
+                         AND COUNT(DISTINCT NULLIF(LTRIM(RTRIM(product.secondcode)), '')) = 1
+                        THEN MAX(NULLIF(LTRIM(RTRIM(product.secondcode)), ''))
+                        ELSE NULL
+                    END AS secondcode
                 FROM LGS3.Part AS part
                 LEFT JOIN SLS3.Product AS product
                     ON product.PartRef = part.PartID
