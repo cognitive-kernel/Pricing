@@ -148,7 +148,7 @@
                         <td><?= Security::e((string) ($member['expert'] ?? '')) ?></td>
                         <td><input class="form-control jalali-date" data-jalali-picker="true" autocomplete="off" inputmode="numeric" name="items[<?= Security::e((string) ($member['code'] ?? '')) ?>][inquiry_date]" value="<?= Security::e($todayJalali) ?>" required></td>
                         <td><?= Security::e((string) ($selectedListName ?? '')) ?></td>
-                        <td><input class="form-control queue-saved-price" type="number" step="any" name="items[<?= Security::e((string) ($member['code'] ?? '')) ?>][price]" value="" inputmode="decimal"></td>
+                        <td><input class="form-control queue-saved-price price-format-live" type="text" name="items[<?= Security::e((string) ($member['code'] ?? '')) ?>][price]" value="" inputmode="decimal"></td>
                                                 <?php $cashPrice = $member['latest_cash_price'] ?? null; $cashPriceNumber = is_numeric($cashPrice) ? (float) $cashPrice : null; ?>
                         <td class="text-nowrap"><?= $cashPriceNumber === null ? '—' : Security::e($cashPriceNumber == (int) $cashPriceNumber ? number_format($cashPriceNumber, 0, '.', ',') : rtrim(rtrim(number_format($cashPriceNumber, 2, '.', ','), '0'), '.')) ?></td>
                         <td class="queue-final-price fw-bold">—</td>
