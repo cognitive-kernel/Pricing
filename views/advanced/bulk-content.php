@@ -65,7 +65,7 @@
                             <td><?= Security::e((string) ($member['unit_name'] ?? '')) ?: '—' ?></td>
                             <?php $cashPrice = $member['latest_cash_price'] ?? null; $cashPriceNumber = is_numeric($cashPrice) ? (float) $cashPrice : null; ?>
                             <td class="text-nowrap"><?= $cashPriceNumber === null ? '—' : Security::e($cashPriceNumber == (int) $cashPriceNumber ? number_format($cashPriceNumber, 0, '.', ',') : rtrim(rtrim(number_format($cashPriceNumber, 2, '.', ','), '0'), '.')) ?></td>
-                            <td><input type="number" step="any" inputmode="decimal" class="form-control form-control-sm company-final-price" placeholder="مبلغ نهایی" aria-label="مبلغ نهایی"></td>
+                            <td><input type="text" inputmode="decimal" class="form-control form-control-sm company-final-price price-format-live" placeholder="مبلغ نهایی" aria-label="مبلغ نهایی"></td>
                         </tr>
                     <?php endforeach; endif; ?>
                     </tbody>
