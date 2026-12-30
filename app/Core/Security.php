@@ -21,6 +21,19 @@ final class Security
 
         if ($token === '' || !hash_equals(self::csrf(), $token)) {
             http_response_code(419);
+            $isAjax = strtolower((string) ($_SERVER['HTTP_X_REQUESTED_WITH'] ?? '')) === 'xmlhttprequest'
+                || str_contains(strtolower((string) ($_SERVER['HTTP_ACCEPT'] ?? '')), 'application/json');
+
+            if ($isAjax) {
+                header('Content-Type: application/json; charset=UTF-8');
+                header('Cache-Control: no-store');
+                echo json_encode(
+                    ['success' => false, 'message' => 'نشست امنیتی معتبر نیست؛ صفحه را تازه‌سازی کنید و دوباره تلاش کنید.', 'field' => 'csrf'],
+                    JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES
+                );
+                return;
+            }
+
             exit('درخواست نامعتبر است.');
         }
     }
