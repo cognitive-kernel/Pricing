@@ -3,7 +3,7 @@ declare(strict_types=1);
 namespace App\Core;
 use App\Services\AuditService;
 final class Auth{
- private static function sessionLifetimeSeconds():int{return max(7*24*60*60,(int)env('SESSION_LIFETIME',10080)*60);}
+ private static function sessionLifetimeSeconds():int{return max(30*24*60*60,(int)env('SESSION_LIFETIME',43200)*60);}
  public static function login(string $username,string $password):bool{
   $pdo=Database::connection();$s=$pdo->prepare('SELECT TOP 1 id,username,name,password,is_active,failed_login_count,locked_until FROM users WHERE username=:username');$s->execute(['username'=>$username]);$u=$s->fetch();
   if(!$u||!(bool)$u['is_active']){if($u)AuditService::log((int)$u['id'],'login.denied','user',(string)$u['id']);return false;}
