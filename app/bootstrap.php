@@ -13,25 +13,17 @@ spl_autoload_register(function (string $class): void {
 
 require BASE_PATH . '/config/config.php';
 $secure = (bool) env('SESSION_SECURE_COOKIE', false);
-// Keep authenticated sessions alive for at least 30 days of inactivity.
-$sessionLifetimeSeconds = max(30 * 24 * 60 * 60, (int) env('SESSION_LIFETIME', 43200) * 60);
-ini_set('session.gc_maxlifetime', (string) $sessionLifetimeSeconds);
+// Sessions have no inactivity expiry; users are signed out only explicitly or by revocation.
+ini_set('session.gc_probability', '0');
 session_name((string) env('SESSION_NAME', 'pricing_session'));
 session_set_cookie_params([
-    'lifetime' => $sessionLifetimeSeconds,
+    'lifetime' => 0,
     'path' => '/',
     'secure' => $secure,
     'httponly' => true,
     'samesite' => 'Lax',
 ]);
 session_start();
-setcookie(session_name(), session_id(), [
-    'expires' => time() + $sessionLifetimeSeconds,
-    'path' => '/',
-    'secure' => $secure,
-    'httponly' => true,
-    'samesite' => 'Lax',
-]);
 if (!isset($_SESSION['_csrf'])) $_SESSION['_csrf'] = bin2hex(random_bytes(32));
 
 set_exception_handler(function (Throwable $e): void {
