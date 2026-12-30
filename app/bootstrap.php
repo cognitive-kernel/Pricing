@@ -13,15 +13,24 @@ spl_autoload_register(function (string $class): void {
 
 require BASE_PATH . '/config/config.php';
 $secure = (bool) env('SESSION_SECURE_COOKIE', false);
+$sessionLifetimeSeconds = max(7 * 24 * 60 * 60, (int) env('SESSION_LIFETIME', 10080) * 60);
+ini_set('session.gc_maxlifetime', (string) $sessionLifetimeSeconds);
 session_name((string) env('SESSION_NAME', 'pricing_session'));
 session_set_cookie_params([
-    'lifetime' => (int) env('SESSION_LIFETIME', 120) * 60,
+    'lifetime' => $sessionLifetimeSeconds,
     'path' => '/',
     'secure' => $secure,
     'httponly' => true,
     'samesite' => 'Lax',
 ]);
 session_start();
+setcookie(session_name(), session_id(), [
+    'expires' => time() + $sessionLifetimeSeconds,
+    'path' => '/',
+    'secure' => $secure,
+    'httponly' => true,
+    'samesite' => 'Lax',
+]);
 if (!isset($_SESSION['_csrf'])) $_SESSION['_csrf'] = bin2hex(random_bytes(32));
 
 set_exception_handler(function (Throwable $e): void {
