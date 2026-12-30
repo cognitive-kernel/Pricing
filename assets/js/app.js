@@ -67,6 +67,10 @@ $(function(){
         const selectedCountField=form.querySelector('[name="selected_item_count"]');
         if(selectedCountField)selectedCountField.value=String(selectedCount);
         const formData=new FormData(form);
+        form.querySelectorAll('.queue-price-row').forEach(row=>{
+          if(row.querySelector('.queue-item-select')?.checked)return;
+          row.querySelectorAll('[name^="items["]').forEach(input=>formData.delete(input.name));
+        });
         const response=await fetch(form.action,{method:'POST',body:formData,headers:{'X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'});
         const result=await response.json();
         if(!response.ok||!result.success){
