@@ -71,8 +71,15 @@ $(function(){
           if(row.querySelector('.queue-item-select')?.checked)return;
           row.querySelectorAll('[name^="items["]').forEach(input=>formData.delete(input.name));
         });
-        const response=await fetch(form.action,{method:'POST',body:formData,headers:{'X-Requested-With':'XMLHttpRequest'},credentials:'same-origin'});
-        const result=await response.json();
+        const response=await fetch(form.action,{method:'POST',body:formData,headers:{'X-Requested-With':'XMLHttpRequest','Accept':'application/json'},credentials:'same-origin'});
+        const responseText=await response.text();
+        let result;
+        try{
+          result=JSON.parse(responseText);
+        }catch(parseError){
+          const serverMessage=responseText.replace(/<[^>]*>/g,' ').replace(/\\s+/g,' ').trim();
+          throw new Error(serverMessage||'پاسخ نامعتبر از سرور دریافت شد (HTTP '+response.status+').');
+        }
         if(!response.ok||!result.success){
           const field=result.field||'form';
           if(field==='list'||field==='selection')document.getElementById('list-selection-search')?.classList.add('is-invalid');
