@@ -13,7 +13,8 @@ spl_autoload_register(function (string $class): void {
 
 require BASE_PATH . '/config/config.php';
 $secure = (bool) env('SESSION_SECURE_COOKIE', false);
-$sessionLifetimeSeconds = max(7 * 24 * 60 * 60, (int) env('SESSION_LIFETIME', 10080) * 60);
+// Keep authenticated sessions alive for at least 30 days of inactivity.
+$sessionLifetimeSeconds = max(30 * 24 * 60 * 60, (int) env('SESSION_LIFETIME', 43200) * 60);
 ini_set('session.gc_maxlifetime', (string) $sessionLifetimeSeconds);
 session_name((string) env('SESSION_NAME', 'pricing_session'));
 session_set_cookie_params([
